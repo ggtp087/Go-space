@@ -12,6 +12,7 @@ import { CoverageStackedBar, type CoverageMode } from '../components/dashboard/C
 import { DeltaBadge } from '../components/dashboard/DeltaBadge'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
 import { isPendingYear } from '../data/yearStatus'
+import { getEquationInputs, type EquationInputs } from '../data/equationInputs'
 import { DeltaBarChart } from '../components/dashboard/DeltaBarChart'
 import { KPI_ICONS } from '../components/dashboard/kpiIcons'
 import { RankingBarChart } from '../components/dashboard/RankingBarChart'
@@ -19,7 +20,7 @@ import { Sparkline } from '../components/dashboard/Sparkline'
 import { TrendChart, type TrendChartPoint } from '../components/dashboard/TrendChart'
 import { computeCountAxis, computeTrendYAxis } from '../components/dashboard/trendAxis'
 import { formatYear } from '../i18n/formatYear'
-import { formatAreaSqKm } from '../i18n/formatArea'
+import { formatAreaAuto, formatAreaSqKm } from '../i18n/formatArea'
 import { pluralize } from '../i18n/plural'
 import type { Language } from '../i18n/LanguageContext'
 import { useLanguage } from '../i18n/LanguageContext'
@@ -31,8 +32,10 @@ import { formatPct, formatPctNumber, PCT_DECIMALS, roundPct } from '../lib/forma
 import type { Year } from '../data/years'
 import { BANGKOK_AREA_ID, getAllSubDistrictOptions, getAreaMeta, getAreaRow, getChildAreaRows, getDistrictOptions, getMetricSeries, totalOpsCount, type AreaRow } from '../data/results'
 
+type KpiId = 'totalPopulation' | 'covered' | 'notCovered' | 'accessibility' | 'totalArea' | 'opsArea' | 'opsShare' | 'spaces'
+
 type KpiCardConfig = {
-  id: 'accessibility' | 'covered' | 'notCovered' | 'spaces' | 'opsShare'
+  id: KpiId
   value: string
   heading: string
   description: string
@@ -40,51 +43,40 @@ type KpiCardConfig = {
   tag?: string
 }
 
-/** The 5 KPI cards for the current focus area/year — heading+description are now static per-id copy (no embedded scope; the scope is shown once above the grid instead), so building this is just picking the right value out of the row. */
-function buildKpis(row: AreaRow, t: Strings): KpiCardConfig[] {
-  const totalPopulation = Math.round(row.total_population)
-  const covered = Math.round(row.population_with_access)
-  const notCovered = totalPopulation - covered
-
+/**
+ * The Dashboard tiles for the focus area/year, in two rows of four — the
+ * inputs and result of each SDG 11.7.1 equation, so nobody has to add the
+ * numbers up by hand:
+ *   Eq. 2.4  total population | with access | without access | access %
+ *   Eq. 2.1  total area | OPS area | share of OPS | number of OPS
+ */
+function buildKpiRows(inputs: EquationInputs, t: Strings, language: Language): { label: string; kpis: KpiCardConfig[] }[] {
+  const k = t.dashboard.kpi
   return [
     {
-      id: 'accessibility',
-      value: formatPct(row.access_pct),
-      heading: t.dashboard.kpi.accessibilityHeading,
-      description: t.dashboard.kpi.accessibilityDescription,
-      tone: 'green',
-      tag: t.dashboard.kpi.sdgTag,
+      label: k.populationRowLabel,
+      kpis: [
+        { id: 'totalPopulation', value: inputs.totalPopulation.toLocaleString(), heading: k.tileTotalPopulation, description: k.tileTotalPopulationDescription, tone: 'green' },
+        { id: 'covered', value: inputs.withAccess.toLocaleString(), heading: k.tileWithAccess, description: k.coveredDescription, tone: 'green' },
+        { id: 'notCovered', value: inputs.withoutAccess.toLocaleString(), heading: k.tileWithoutAccess, description: k.notCoveredDescription, tone: 'amber' },
+        { id: 'accessibility', value: formatPct(inputs.accessPct, PCT_DECIMALS.access_pct), heading: k.tileAccessPct, description: k.accessibilityDescription, tone: 'green', tag: k.sdgTag },
+      ],
     },
     {
-      id: 'covered',
-      value: covered.toLocaleString(),
-      heading: t.dashboard.kpi.coveredHeading,
-      description: t.dashboard.kpi.coveredDescription,
-      tone: 'green',
-    },
-    {
-      id: 'notCovered',
-      value: notCovered.toLocaleString(),
-      heading: t.dashboard.kpi.notCoveredHeading,
-      description: t.dashboard.kpi.notCoveredDescription,
-      tone: 'amber',
-    },
-    {
-      id: 'spaces',
-      value: totalOpsCount(row.ops_count).toLocaleString(),
-      heading: t.dashboard.kpi.spacesHeading,
-      description: t.dashboard.kpi.spacesDescription,
-      tone: 'green',
-    },
-    {
-      id: 'opsShare',
-      value: formatPct(row.share_ops_pct, PCT_DECIMALS.share_ops_pct),
-      heading: t.dashboard.kpi.opsShareHeading,
-      description: t.dashboard.kpi.opsShareDescription,
-      tone: 'green',
-      tag: t.dashboard.kpi.sdgTag,
+      label: k.areaRowLabel,
+      kpis: [
+        { id: 'totalArea', value: formatAreaAuto(inputs.totalAreaSqm, language), heading: k.tileTotalArea, description: k.tileTotalAreaDescription, tone: 'green' },
+        { id: 'opsArea', value: formatAreaAuto(inputs.opsAreaSqm, language), heading: k.tileOpsArea, description: k.tileOpsAreaDescription, tone: 'green' },
+        { id: 'opsShare', value: formatPct(inputs.sharePct, PCT_DECIMALS.share_ops_pct), heading: k.tileOpsShare, description: k.opsShareDescription, tone: 'green', tag: k.sdgTag },
+        { id: 'spaces', value: inputs.opsCount.toLocaleString(), heading: k.tileOpsCount, description: k.spacesDescription, tone: 'green' },
+      ],
     },
   ]
+}
+
+/** An area as formatAreaAuto shows it, back in m²: whole m² below 0.01 km², otherwise 0.01 km² (10,000 m²) steps. */
+function shownAreaSqm(sqm: number): number {
+  return Math.abs(sqm) < 10_000 ? Math.round(sqm) : Math.round(sqm / 10_000) * 10_000
 }
 
 /**
@@ -96,36 +88,47 @@ function buildKpis(row: AreaRow, t: Strings): KpiCardConfig[] {
  * without access).
  */
 function kpiDeltaFooter(
-  kind: 'pp' | 'people' | 'places',
+  kind: 'pp' | 'people' | 'places' | 'area',
   current: number,
   previous: number,
   previousYear: Year,
-  invert: boolean,
+  /** Which direction is good: 'up' (green when rising), 'down' (residents without access), 'none' (total population — neutral color). */
+  good: 'up' | 'down' | 'none',
   t: Strings,
   language: Language,
   /** 'pp' only: display precision (PCT_DECIMALS). */
   decimals = 1,
 ): ReactNode {
-  // Rounded at the display precision, so a change that shows as 0.0 / 0.00 reads "no change".
-  const delta = kind === 'pp' ? roundPct(current - previous, decimals) : Math.round(current - previous)
+  // The difference of the two values as shown (each rounded to its display
+  // precision first), so the badge always matches the tiles: 31.3% → 31.4%
+  // reads +0.1, and 0.79% → 0.79% reads "no change".
+  const delta =
+    kind === 'pp'
+      ? roundPct(roundPct(current, decimals) - roundPct(previous, decimals), decimals)
+      : kind === 'area'
+        ? shownAreaSqm(current) - shownAreaSqm(previous)
+        : Math.round(current) - Math.round(previous)
   const isUp = delta > 0
   const isDown = delta < 0
   const arrow = isUp ? '▲' : isDown ? '▼' : '–'
-  const isGood = arrow === '–' ? null : arrow === '▲' ? !invert : invert
-  const colorClass = isGood === null ? 'text-slate' : isGood ? 'font-semibold text-green-700' : 'font-semibold text-accent-600'
+  const isGood = arrow === '–' || good === 'none' ? null : arrow === '▲' ? good === 'up' : good === 'down'
+  const colorClass = isGood === null ? (arrow === '–' ? 'text-slate' : 'font-semibold text-slate') : isGood ? 'font-semibold text-green-700' : 'font-semibold text-accent-600'
 
   if (arrow === '–') {
     return <span className={colorClass}>{t.dashboard.trend.noChange}</span>
   }
 
-  const absText = kind === 'pp' ? Math.abs(delta).toFixed(decimals) : Math.abs(delta).toLocaleString()
+  // Area: m², rounded above, shown like the tile (km², or m² below 0.01 km²).
+  const absText = kind === 'pp' ? Math.abs(delta).toFixed(decimals) : kind === 'area' ? formatAreaAuto(Math.abs(delta), language) : Math.abs(delta).toLocaleString()
   const signedText = `${delta > 0 ? '+' : '−'}${absText}`
   const template =
     kind === 'pp'
       ? t.dashboard.kpi.deltaPercentagePoints
-      : kind === 'people'
-        ? pluralize(delta, t.dashboard.kpi.deltaPeopleSingular, t.dashboard.kpi.deltaPeople)
-        : pluralize(delta, t.dashboard.kpi.deltaPlacesSingular, t.dashboard.kpi.deltaPlaces)
+      : kind === 'area'
+        ? t.dashboard.kpi.deltaArea
+        : kind === 'people'
+          ? pluralize(delta, t.dashboard.kpi.deltaPeopleSingular, t.dashboard.kpi.deltaPeople)
+          : pluralize(delta, t.dashboard.kpi.deltaPlacesSingular, t.dashboard.kpi.deltaPlaces)
   const text = template.replace('{delta}', signedText).replace('{year}', formatYear(previousYear, language))
   return (
     <span className={colorClass}>
@@ -462,32 +465,31 @@ export function DashboardPage() {
   const trendShareSeries = getMetricSeries(focusAreaId, 'share_ops_pct')
   const accessAxis = useMemo(() => computeTrendYAxis(trendAccessSeries.map((point) => point.value)), [trendAccessSeries])
   const shareAxis = useMemo(() => computeTrendYAxis(trendShareSeries.map((point) => point.value)), [trendShareSeries])
-  const kpis = focusRow ? buildKpis(focusRow, t) : []
+  const kpiRows = focusRow ? buildKpiRows(getEquationInputs(focusRow), t, language) : []
   const scopeAreaName = isWholeCity ? t.map.bangkokLabel : (focusMeta?.name ?? '')
   const scopeHeading = t.dashboard.kpi.scopeHeading.replace('{area}', scopeAreaName).replace('{year}', formatYear(year, language))
 
-  function kpiFooter(kpiId: KpiCardConfig['id']): ReactNode {
-    if (!focusRow) return undefined
+  function kpiFooter(kpiId: KpiId): ReactNode {
+    // Total area is the same every year: no change badge.
+    if (!focusRow || kpiId === 'totalArea') return undefined
     if (!hasPreviousYear || !previousFocusRow) return <span className="text-slate">{t.dashboard.trend.firstYearOfData}</span>
+    const now = getEquationInputs(focusRow)
+    const before = getEquationInputs(previousFocusRow)
     switch (kpiId) {
-      case 'accessibility':
-        return kpiDeltaFooter('pp', focusRow.access_pct, previousFocusRow.access_pct, previousYear, false, t, language)
-      case 'opsShare':
-        return kpiDeltaFooter('pp', focusRow.share_ops_pct, previousFocusRow.share_ops_pct, previousYear, false, t, language, PCT_DECIMALS.share_ops_pct)
+      case 'totalPopulation':
+        return kpiDeltaFooter('people', now.totalPopulation, before.totalPopulation, previousYear, 'none', t, language)
       case 'covered':
-        return kpiDeltaFooter('people', focusRow.population_with_access, previousFocusRow.population_with_access, previousYear, false, t, language)
+        return kpiDeltaFooter('people', now.withAccess, before.withAccess, previousYear, 'up', t, language)
       case 'notCovered':
-        return kpiDeltaFooter(
-          'people',
-          focusRow.total_population - focusRow.population_with_access,
-          previousFocusRow.total_population - previousFocusRow.population_with_access,
-          previousYear,
-          true,
-          t,
-          language,
-        )
+        return kpiDeltaFooter('people', now.withoutAccess, before.withoutAccess, previousYear, 'down', t, language)
+      case 'accessibility':
+        return kpiDeltaFooter('pp', now.accessPct, before.accessPct, previousYear, 'up', t, language, PCT_DECIMALS.access_pct)
+      case 'opsArea':
+        return kpiDeltaFooter('area', now.opsAreaSqm, before.opsAreaSqm, previousYear, 'up', t, language)
+      case 'opsShare':
+        return kpiDeltaFooter('pp', now.sharePct, before.sharePct, previousYear, 'up', t, language, PCT_DECIMALS.share_ops_pct)
       case 'spaces':
-        return kpiDeltaFooter('places', totalOpsCount(focusRow.ops_count), totalOpsCount(previousFocusRow.ops_count), previousYear, false, t, language)
+        return kpiDeltaFooter('places', now.opsCount, before.opsCount, previousYear, 'up', t, language)
     }
   }
 
@@ -750,18 +752,25 @@ export function DashboardPage() {
         <>
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.overview}</h2>
           <p className="mb-3 text-[13px] font-semibold text-slate">{scopeHeading}</p>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {kpis.map((kpi) => (
-              <KpiCard
-                key={kpi.id}
-                icon={KPI_ICONS[kpi.id]}
-                heading={kpi.heading}
-                value={kpi.value}
-                description={kpi.description}
-                tone={kpi.tone}
-                tag={kpi.tag}
-                footer={kpiFooter(kpi.id)}
-              />
+          <div className="space-y-4">
+            {kpiRows.map((row) => (
+              <section key={row.label} aria-label={row.label}>
+                <h3 className="mb-2 text-[12px] font-bold text-mist">{row.label}</h3>
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  {row.kpis.map((kpi) => (
+                    <KpiCard
+                      key={kpi.id}
+                      icon={KPI_ICONS[kpi.id]}
+                      heading={kpi.heading}
+                      value={kpi.value}
+                      description={kpi.description}
+                      tone={kpi.tone}
+                      tag={kpi.tag}
+                      footer={kpiFooter(kpi.id)}
+                    />
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
           <p className="mb-10 mt-2 text-[11px] text-mist">{t.dashboard.populationFootnote}</p>

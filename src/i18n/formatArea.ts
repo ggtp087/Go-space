@@ -12,7 +12,15 @@ export function formatAreaSqm(sqm: number, language: Language): string {
   return `${Math.round(sqm).toLocaleString()} ${SQM_UNIT[language]}`
 }
 
-/** An aggregated or derived area (a sub-district/district/city total, or a service area) — km², 2 decimals. */
+/** An aggregated or derived area (a sub-district/district/city total, or a service area) — km², 2 decimals, thousands-grouped. */
 export function formatAreaSqKm(sqm: number, language: Language): string {
-  return `${sqmToSqKm(sqm).toFixed(2)} ${SQKM_UNIT[language]}`
+  return `${sqmToSqKm(sqm).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${SQKM_UNIT[language]}`
+}
+
+/**
+ * A total or derived area as km² (2 decimals), falling back to m² when it
+ * would show as less than 0.01 km² — so a small OPS area never reads "0.00 km²".
+ */
+export function formatAreaAuto(sqm: number, language: Language): string {
+  return Math.abs(sqmToSqKm(sqm)) < 0.01 ? formatAreaSqm(sqm, language) : formatAreaSqKm(sqm, language)
 }

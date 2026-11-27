@@ -56,3 +56,11 @@ export function isApiYearPending(year: number): boolean {
 export function getLatestYearWithResults(): Year | null {
   return latestYearWithResults
 }
+
+/** Every loaded result with its area id and year (dev checks over the whole data set). */
+export function getAllApiResults(): { areaId: string; year: number; result: StoredResult }[] {
+  return [...resultsByKey].map(([k, result]) => {
+    const [areaId, year] = k.split('__')
+    return { areaId, year: Number(year), result }
+  })
+}

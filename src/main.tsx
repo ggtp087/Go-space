@@ -48,7 +48,10 @@ function renderLoadError(message: string) {
 // fallback data: if the API can't be reached, an error with a retry button
 // is shown instead.
 root.render(<div className="flex min-h-screen items-center justify-center bg-bg text-[13px] text-slate">กำลังโหลดข้อมูล… / Loading data…</div>)
-loadApiStore().then(renderApp, (error: unknown) => {
+loadApiStore().then(() => {
+  renderApp()
+  if (import.meta.env.DEV) void import('./data/equationInputs.devcheck').then(({ runEquationInputChecks }) => runEquationInputChecks())
+}, (error: unknown) => {
   console.error('[api] initial load failed', error)
   renderLoadError(error instanceof Error ? error.message : String(error))
 })
