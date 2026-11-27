@@ -1,5 +1,5 @@
 import { formatYear } from '../../i18n/formatYear'
-import { formatPctChange, roundPct } from '../../lib/format'
+import { formatPctChange, shownPctChange } from '../../lib/format'
 import type { Language } from '../../i18n/LanguageContext'
 import type { TrendChartPoint } from './TrendChart'
 import { pickLabelIndices } from './trendAxis'
@@ -28,7 +28,8 @@ export function DeltaBarChart({ points, height = 110, language = 'en', decimals 
   const { ref, width } = useChartWidth(600)
   const deltas = points.map((point, index) => {
     const prev = index > 0 ? points[index - 1].value : null
-    const delta = point.value !== null && prev !== null ? roundPct(point.value - prev, decimals) : null
+    // The change between the values as shown (rounded to `decimals` first).
+    const delta = point.value !== null && prev !== null ? shownPctChange(point.value, prev, decimals) : null
     return { year: point.year, delta }
   })
 
@@ -51,8 +52,9 @@ export function DeltaBarChart({ points, height = 110, language = 'en', decimals 
         <line x1={MARGIN.left} x2={width - MARGIN.right} y1={zeroY} y2={zeroY} stroke="var(--color-line)" strokeWidth={1} />
         {deltas.map((d, index) => {
           if (d.delta === null) return null
-          const isUp = d.delta > 0.05
-          const isDown = d.delta < -0.05
+          // Already at display precision: any non-zero change is a move.
+          const isUp = d.delta > 0
+          const isDown = d.delta < 0
           const barH = Math.max(1.5, barHeightFor(d.delta))
           const y = isDown ? zeroY : zeroY - barH
           const color = isUp ? 'var(--color-green-600)' : isDown ? 'var(--color-accent-600)' : 'var(--color-mist-2)'

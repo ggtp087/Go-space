@@ -1,4 +1,5 @@
 import { formatYear } from '../../i18n/formatYear'
+import { shownPctChange } from '../../lib/format'
 import type { Language } from '../../i18n/LanguageContext'
 import type { Year } from '../../data/years'
 import { pickLabelIndices } from './trendAxis'
@@ -42,6 +43,8 @@ type TrendChartProps = {
   colorBySegmentDirection?: boolean
   /** Shown under the chart only when colorBySegmentDirection is on, e.g. "green = up, red = down". */
   directionNote?: string
+  /** Display precision of the values (PCT_DECIMALS): a segment is up/down when the values as shown differ. */
+  decimals?: number
 }
 
 const MARGIN = { top: 30, right: 14, bottom: 22, left: 40 }
@@ -49,15 +52,14 @@ const DEFAULT_COLOR = 'var(--color-green-600)'
 // Not the app's own green-600/accent design tokens — this up/down/flat
 // pairing is its own semantic, unrelated to the accessibility/brand palette.
 const DIRECTION_COLORS = { up: '#16A34A', down: '#DC2626', flat: '#9CA3AF' }
-// Matches DeltaBarChart's own up/down threshold, so the two charts never
-// disagree about whether a given year-over-year move counts as "no change".
-const NO_CHANGE_THRESHOLD = 0.05
 const NEUTRAL_POINT_COLOR = 'var(--color-ink)'
 
-function directionColor(from: number, to: number): string {
-  const delta = to - from
-  if (delta > NO_CHANGE_THRESHOLD) return DIRECTION_COLORS.up
-  if (delta < -NO_CHANGE_THRESHOLD) return DIRECTION_COLORS.down
+// Same rule as DeltaBarChart and the change badges (shownPctChange), so the
+// charts never disagree about whether a year-over-year move is "no change".
+function directionColor(from: number, to: number, decimals: number): string {
+  const delta = shownPctChange(to, from, decimals)
+  if (delta > 0) return DIRECTION_COLORS.up
+  if (delta < 0) return DIRECTION_COLORS.down
   return DIRECTION_COLORS.flat
 }
 
@@ -87,6 +89,7 @@ export function TrendChart({
   language = 'en',
   colorBySegmentDirection = false,
   directionNote,
+  decimals = 1,
 }: TrendChartProps) {
   const { ref, width } = useChartWidth(600)
   const resolvedSeries: TrendSeries[] = series ?? (points ? [{ points, color: color ?? DEFAULT_COLOR }] : [])
@@ -194,7 +197,7 @@ export function TrendChart({
                     const a = s.coords[i]
                     const b = s.coords[i + 1]
                     if (a.value === null || b.value === null || a.y === null || b.y === null) continue
-                    directionSegments.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: directionColor(a.value, b.value) })
+                    directionSegments.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: directionColor(a.value, b.value, decimals) })
                   }
                 }
 

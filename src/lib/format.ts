@@ -36,3 +36,13 @@ export function formatPctChange(delta: number, decimals = 1): string {
   const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : ''
   return `${sign}${Math.abs(rounded).toFixed(decimals)}`
 }
+
+/**
+ * The change between two percentages as they are shown: each value rounded to
+ * the display precision first, then subtracted — so 31.3% → 31.4% is +0.1 and
+ * 0.79% → 0.79% is 0 ("no change"), whatever the raw values. Every displayed
+ * year-over-year change uses this; classification still uses the raw values.
+ */
+export function shownPctChange(current: number, previous: number, decimals = 1): number {
+  return roundPct(roundPct(current, decimals) - roundPct(previous, decimals), decimals)
+}

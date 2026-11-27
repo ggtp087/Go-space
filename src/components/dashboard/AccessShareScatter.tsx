@@ -1,4 +1,4 @@
-import { formatPct, PCT_DECIMALS, roundPct } from '../../lib/format'
+import { formatPct, formatPctNumber, PCT_DECIMALS } from '../../lib/format'
 import { estimateLabelBox, labelBoxesOverlap, type LabelBox } from '../map/labelPlacement'
 import { computeTrendYAxis } from './trendAxis'
 import { useChartWidth } from './useChartWidth'
@@ -243,7 +243,7 @@ export function AccessShareScatter({
             strokeWidth={3}
             paintOrder="stroke"
           >
-            {medianLabelTemplate.replace('{value}', roundPct(medianX).toFixed(1))}
+            {medianLabelTemplate.replace('{value}', formatPctNumber(medianX, PCT_DECIMALS.share_ops_pct))}
           </text>
           <text
             x={width - MARGIN.right - 4}
@@ -255,7 +255,7 @@ export function AccessShareScatter({
             strokeWidth={3}
             paintOrder="stroke"
           >
-            {medianLabelTemplate.replace('{value}', roundPct(medianY).toFixed(1))}
+            {medianLabelTemplate.replace('{value}', formatPctNumber(medianY, PCT_DECIMALS.access_pct))}
           </text>
 
           <text x={highHighPos.x} y={highHighPos.y} textAnchor="middle" fontSize="11" fill="var(--color-mist)" stroke="var(--color-card)" strokeWidth={3} paintOrder="stroke">

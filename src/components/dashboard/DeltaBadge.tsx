@@ -1,7 +1,7 @@
 import type { Language } from '../../i18n/LanguageContext'
 import type { Strings } from '../../i18n/strings'
 import { formatYear } from '../../i18n/formatYear'
-import { formatPct, formatPctChange, roundPct } from '../../lib/format'
+import { formatPct, formatPctChange, roundPct, shownPctChange } from '../../lib/format'
 import type { Year } from '../../data/years'
 
 type DeltaBadgeKind = 'vsPreviousYear' | 'sinceYear'
@@ -30,8 +30,8 @@ type DeltaBadgeProps = {
  * tooltip). ▲ green / ▼ orange / – neutral throughout.
  */
 export function DeltaBadge({ currentValue, compareValue, kind, compareYear, unit = '%', compact = false, decimals = 1, t, language }: DeltaBadgeProps) {
-  // Rounded at the display precision: a change that shows as 0.0 / 0.00 is "no change".
-  const delta = roundPct(currentValue - compareValue, decimals)
+  // The change between the two values as shown, so it always matches them.
+  const delta = shownPctChange(currentValue, compareValue, decimals)
   const isUp = delta > 0
   const isDown = delta < 0
   const arrow = isUp ? '▲' : isDown ? '▼' : '–'
@@ -39,7 +39,7 @@ export function DeltaBadge({ currentValue, compareValue, kind, compareYear, unit
 
   const compareValueText = unit === '%' ? formatPct(compareValue, decimals) : `${roundPct(compareValue, decimals)}${unit}`
   const currentValueText = unit === '%' ? formatPct(currentValue, decimals) : `${roundPct(currentValue, decimals)}${unit}`
-  const absDeltaText = formatPctChange(currentValue - compareValue, decimals)
+  const absDeltaText = formatPctChange(delta, decimals)
   const yearText = formatYear(compareYear, language)
 
   let fullText: string

@@ -28,7 +28,7 @@ import type { Strings } from '../i18n/strings'
 import { useYear } from '../state/YearContext'
 import { useArea } from '../state/AreaContext'
 import { accessibilityColor, getAccessibilityBrackets } from '../data/accessibility'
-import { formatPct, formatPctNumber, PCT_DECIMALS, roundPct } from '../lib/format'
+import { formatPct, formatPctNumber, PCT_DECIMALS, shownPctChange } from '../lib/format'
 import type { Year } from '../data/years'
 import { BANGKOK_AREA_ID, getAllSubDistrictOptions, getAreaMeta, getAreaRow, getChildAreaRows, getDistrictOptions, getMetricSeries, totalOpsCount, type AreaRow } from '../data/results'
 
@@ -47,12 +47,21 @@ type KpiCardConfig = {
  * The Dashboard tiles for the focus area/year, in two rows of four — the
  * inputs and result of each SDG 11.7.1 equation, so nobody has to add the
  * numbers up by hand:
- *   Eq. 2.4  total population | with access | without access | access %
  *   Eq. 2.1  total area | OPS area | share of OPS | number of OPS
+ *   Eq. 2.4  total population | with access | without access | access %
  */
-function buildKpiRows(inputs: EquationInputs, t: Strings, language: Language): { label: string; kpis: KpiCardConfig[] }[] {
+function buildKpiRows(inputs: EquationInputs, year: Year, t: Strings, language: Language): { label: string; kpis: KpiCardConfig[] }[] {
   const k = t.dashboard.kpi
   return [
+    {
+      label: k.areaRowLabel,
+      kpis: [
+        { id: 'totalArea', value: formatAreaAuto(inputs.totalAreaSqm, language), heading: k.tileTotalArea, description: k.tileTotalAreaDescription, tone: 'green' },
+        { id: 'opsArea', value: formatAreaAuto(inputs.opsAreaSqm, language), heading: k.tileOpsArea, description: k.tileOpsAreaDescription, tone: 'green' },
+        { id: 'opsShare', value: formatPct(inputs.sharePct, PCT_DECIMALS.share_ops_pct), heading: k.tileOpsShare, description: k.opsShareDescription, tone: 'green', tag: k.sdgTag },
+        { id: 'spaces', value: inputs.opsCount.toLocaleString(), heading: k.tileOpsCount, description: k.spacesDescription.replace('{year}', formatYear(year, language)), tone: 'green' },
+      ],
+    },
     {
       label: k.populationRowLabel,
       kpis: [
@@ -60,15 +69,6 @@ function buildKpiRows(inputs: EquationInputs, t: Strings, language: Language): {
         { id: 'covered', value: inputs.withAccess.toLocaleString(), heading: k.tileWithAccess, description: k.coveredDescription, tone: 'green' },
         { id: 'notCovered', value: inputs.withoutAccess.toLocaleString(), heading: k.tileWithoutAccess, description: k.notCoveredDescription, tone: 'amber' },
         { id: 'accessibility', value: formatPct(inputs.accessPct, PCT_DECIMALS.access_pct), heading: k.tileAccessPct, description: k.accessibilityDescription, tone: 'green', tag: k.sdgTag },
-      ],
-    },
-    {
-      label: k.areaRowLabel,
-      kpis: [
-        { id: 'totalArea', value: formatAreaAuto(inputs.totalAreaSqm, language), heading: k.tileTotalArea, description: k.tileTotalAreaDescription, tone: 'green' },
-        { id: 'opsArea', value: formatAreaAuto(inputs.opsAreaSqm, language), heading: k.tileOpsArea, description: k.tileOpsAreaDescription, tone: 'green' },
-        { id: 'opsShare', value: formatPct(inputs.sharePct, PCT_DECIMALS.share_ops_pct), heading: k.tileOpsShare, description: k.opsShareDescription, tone: 'green', tag: k.sdgTag },
-        { id: 'spaces', value: inputs.opsCount.toLocaleString(), heading: k.tileOpsCount, description: k.spacesDescription, tone: 'green' },
       ],
     },
   ]
@@ -80,20 +80,15 @@ function shownAreaSqm(sqm: number): number {
 }
 
 /**
- * The KPI card footer: a colored arrow + "+N <unit> from <year>" sentence,
- * reusing the DeltaBadge-established arrow/color convention but in the
- * longer per-card phrasing Part 2 calls for (not DeltaBadge's own
- * percentage-only sentence shapes). `invert` flips the up=green/down=orange
- * convention for metrics where a decrease is the good direction (residents
- * without access).
+ * The KPI card footer: an arrow + "+N <unit> from <year>" sentence in one
+ * neutral color on every tile — the arrow gives the direction without
+ * judging it (direction colors stay on the yearly trend line chart).
  */
 function kpiDeltaFooter(
   kind: 'pp' | 'people' | 'places' | 'area',
   current: number,
   previous: number,
   previousYear: Year,
-  /** Which direction is good: 'up' (green when rising), 'down' (residents without access), 'none' (total population — neutral color). */
-  good: 'up' | 'down' | 'none',
   t: Strings,
   language: Language,
   /** 'pp' only: display precision (PCT_DECIMALS). */
@@ -104,15 +99,16 @@ function kpiDeltaFooter(
   // reads +0.1, and 0.79% → 0.79% reads "no change".
   const delta =
     kind === 'pp'
-      ? roundPct(roundPct(current, decimals) - roundPct(previous, decimals), decimals)
+      ? shownPctChange(current, previous, decimals)
       : kind === 'area'
         ? shownAreaSqm(current) - shownAreaSqm(previous)
         : Math.round(current) - Math.round(previous)
   const isUp = delta > 0
   const isDown = delta < 0
   const arrow = isUp ? '▲' : isDown ? '▼' : '–'
-  const isGood = arrow === '–' || good === 'none' ? null : arrow === '▲' ? good === 'up' : good === 'down'
-  const colorClass = isGood === null ? (arrow === '–' ? 'text-slate' : 'font-semibold text-slate') : isGood ? 'font-semibold text-green-700' : 'font-semibold text-accent-600'
+  // One neutral color on every tile: the arrow gives the direction, without
+  // judging it (direction colors are kept for the yearly trend line chart).
+  const colorClass = arrow === '–' ? 'text-slate' : 'font-semibold text-slate'
 
   if (arrow === '–') {
     return <span className={colorClass}>{t.dashboard.trend.noChange}</span>
@@ -465,7 +461,7 @@ export function DashboardPage() {
   const trendShareSeries = getMetricSeries(focusAreaId, 'share_ops_pct')
   const accessAxis = useMemo(() => computeTrendYAxis(trendAccessSeries.map((point) => point.value)), [trendAccessSeries])
   const shareAxis = useMemo(() => computeTrendYAxis(trendShareSeries.map((point) => point.value)), [trendShareSeries])
-  const kpiRows = focusRow ? buildKpiRows(getEquationInputs(focusRow), t, language) : []
+  const kpiRows = focusRow ? buildKpiRows(getEquationInputs(focusRow), year, t, language) : []
   const scopeAreaName = isWholeCity ? t.map.bangkokLabel : (focusMeta?.name ?? '')
   const scopeHeading = t.dashboard.kpi.scopeHeading.replace('{area}', scopeAreaName).replace('{year}', formatYear(year, language))
 
@@ -477,19 +473,19 @@ export function DashboardPage() {
     const before = getEquationInputs(previousFocusRow)
     switch (kpiId) {
       case 'totalPopulation':
-        return kpiDeltaFooter('people', now.totalPopulation, before.totalPopulation, previousYear, 'none', t, language)
+        return kpiDeltaFooter('people', now.totalPopulation, before.totalPopulation, previousYear, t, language)
       case 'covered':
-        return kpiDeltaFooter('people', now.withAccess, before.withAccess, previousYear, 'up', t, language)
+        return kpiDeltaFooter('people', now.withAccess, before.withAccess, previousYear, t, language)
       case 'notCovered':
-        return kpiDeltaFooter('people', now.withoutAccess, before.withoutAccess, previousYear, 'down', t, language)
+        return kpiDeltaFooter('people', now.withoutAccess, before.withoutAccess, previousYear, t, language)
       case 'accessibility':
-        return kpiDeltaFooter('pp', now.accessPct, before.accessPct, previousYear, 'up', t, language, PCT_DECIMALS.access_pct)
+        return kpiDeltaFooter('pp', now.accessPct, before.accessPct, previousYear, t, language, PCT_DECIMALS.access_pct)
       case 'opsArea':
-        return kpiDeltaFooter('area', now.opsAreaSqm, before.opsAreaSqm, previousYear, 'up', t, language)
+        return kpiDeltaFooter('area', now.opsAreaSqm, before.opsAreaSqm, previousYear, t, language)
       case 'opsShare':
-        return kpiDeltaFooter('pp', now.sharePct, before.sharePct, previousYear, 'up', t, language, PCT_DECIMALS.share_ops_pct)
+        return kpiDeltaFooter('pp', now.sharePct, before.sharePct, previousYear, t, language, PCT_DECIMALS.share_ops_pct)
       case 'spaces':
-        return kpiDeltaFooter('places', now.opsCount, before.opsCount, previousYear, 'up', t, language)
+        return kpiDeltaFooter('places', now.opsCount, before.opsCount, previousYear, t, language)
     }
   }
 
@@ -695,6 +691,7 @@ export function DashboardPage() {
             noDataLabel={t.common.noData}
             colorBySegmentDirection
             directionNote={t.dashboard.trend.directionNote}
+            decimals={PCT_DECIMALS.access_pct}
           />
           <p className="mb-1 mt-5 text-[12.5px] font-semibold text-ink">{t.dashboard.charts.accessibilityChangePerYearTitle}</p>
           <p className="mb-2 text-[11px] text-slate">{t.dashboard.charts.accessibilityChangePerYearSubtitle}</p>
@@ -714,6 +711,7 @@ export function DashboardPage() {
             noDataLabel={t.common.noData}
             colorBySegmentDirection
             directionNote={t.dashboard.trend.directionNote}
+            decimals={PCT_DECIMALS.share_ops_pct}
           />
           <p className="mb-1 mt-5 text-[12.5px] font-semibold text-ink">{t.dashboard.charts.opsShareChangePerYearTitle}</p>
           <p className="mb-2 text-[11px] text-slate">{t.dashboard.charts.opsShareChangePerYearSubtitle}</p>
