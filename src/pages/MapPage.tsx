@@ -33,7 +33,8 @@ import {
 import { basemapOptions } from '../config/basemaps'
 import { formatPct, PCT_DECIMALS } from '../lib/format'
 import { localizedName } from '../i18n/localizedName'
-import { BANGKOK_AREA_ID, areaHasAnyData, getAreaMeta, getAreaRow, getMetricSeries } from '../data/results'
+import { BANGKOK_AREA_ID, areaHasAnyData, getAreaMeta, getAreaRow, getAssessmentResult, getMetricSeries } from '../data/results'
+import { formatOptionCount, opsCountForType } from '../data/opsCounts'
 import { mapLayers } from '../config/mapLayers'
 import type { OpsType } from '../config/opsTypes'
 import {
@@ -174,27 +175,40 @@ export function MapPage() {
   const districtHaloStyle = getDistrictHaloStyle(currentBasemap)
 
   const isWholeCity = districtId === 'all'
+  // Every option carries its OPS count for the selected type and year:
+  // "Sathon (1,234)". Counts are the loaded /api/results rows (each OPS once,
+  // in its primary_subdistrict_id) — the same numbers as the Dashboard KPI.
+  // "All districts" is Bangkok; "All sub-districts" is the selected district
+  // (Bangkok while no district is chosen).
+  const optionWithCount = t.filters.optionWithCount
+  const withOpsCount = useCallback(
+    (label: string, areaId: string): string => {
+      const counts = getAssessmentResult(areaId, year)?.ops_count
+      return counts ? formatOptionCount(optionWithCount, label, opsCountForType(counts, selectedType)) : label
+    },
+    [year, selectedType, optionWithCount],
+  )
   const districtOptions = useMemo(
     () => [
-      { value: 'all', label: t.dashboard.areaSelectAllLabel },
+      { value: 'all', label: withOpsCount(t.dashboard.areaSelectAllLabel, BANGKOK_AREA_ID) },
       ...mapData.districts.features.map((feature) => ({
         value: feature.properties.id,
-        label: localizedName(feature.properties.name, feature.properties.name_th, language),
+        label: withOpsCount(localizedName(feature.properties.name, feature.properties.name_th, language), feature.properties.id),
       })),
     ],
-    [t.dashboard.areaSelectAllLabel, language],
+    [t.dashboard.areaSelectAllLabel, language, withOpsCount],
   )
   const subDistrictOptions = useMemo(
     () => [
-      { value: 'all', label: t.filters.allSubDistricts },
+      { value: 'all', label: withOpsCount(t.filters.allSubDistricts, isWholeCity ? BANGKOK_AREA_ID : districtId) },
       ...mapData.subDistricts.features
         .filter((feature) => feature.properties.district_id === districtId)
         .map((feature) => ({
           value: feature.properties.id,
-          label: localizedName(feature.properties.name, feature.properties.name_th, language),
+          label: withOpsCount(localizedName(feature.properties.name, feature.properties.name_th, language), feature.properties.id),
         })),
     ],
-    [districtId, t.filters.allSubDistricts, language],
+    [districtId, isWholeCity, t.filters.allSubDistricts, language, withOpsCount],
   )
 
   // Identifies the current filter combination — used to force the ops/

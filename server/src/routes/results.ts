@@ -24,10 +24,12 @@ type ResultRow = {
 
 // Why OPS counts and OPS area can disagree for the same area:
 // - ops_area_sqm / share_ops_pct come from assessment_results, where each OPS
-//   polygon is clipped to the sub-district(s) it lies in (43 OPS cross a
-//   sub-district boundary, so their area is split between two areas).
-// - ops_count comes from open_public_spaces, counting each OPS once in its
-//   primary_subdistrict_id, open if opened_year <= the analysis year.
+//   polygon is clipped to the sub-district(s) it lies in, so an OPS that
+//   crosses a boundary has its area split between those areas.
+// - ops_count comes from open_public_spaces, counting each OPS once, open if
+//   opened_year <= the analysis year. OPS that overlap more than one
+//   sub-district are counted in primary_subdistrict_id, the sub-district
+//   that holds the largest part of the OPS.
 // So a sub-district can show area from an OPS it doesn't "count", and vice
 // versa. Both are correct for what they measure; don't derive one from the other.
 const OPS_COUNTS_CTE = `

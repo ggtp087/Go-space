@@ -109,6 +109,8 @@ export const en = {
     year: 'Year',
     subDistrict: 'Sub-district',
     allSubDistricts: 'All sub-districts',
+    /** A dropdown option with its OPS count: "Sathon (1,234)". */
+    optionWithCount: '{label} ({count})',
   },
   common: {
     dataSourceTag: 'Source: GO SPAce database (BMA civil registration, WorldPop, BMA GIS)',
@@ -564,6 +566,7 @@ export const th: DeepPartial<Strings> = {
     year: 'ปี',
     subDistrict: 'แขวง',
     allSubDistricts: 'ทุกแขวง',
+    optionWithCount: '{label} ({count})',
   },
   common: {
     dataSourceTag: 'แหล่งข้อมูล: ฐานข้อมูล GO SPAce (ทะเบียนราษฎร์ กทม., WorldPop, ข้อมูล GIS กทม.)',

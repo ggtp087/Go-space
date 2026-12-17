@@ -1,8 +1,8 @@
 import { comparisonPalette } from '../config/mapStyle'
 import type { OpsType } from '../config/opsTypes'
-import { opsTypeValues } from '../config/opsTypes'
 import type { Language } from '../i18n/LanguageContext'
 import { localizedName } from '../i18n/localizedName'
+import { opsCountForType } from './opsCounts'
 import { getApiResult, getAvailableYears, getDefaultYear } from './api/store'
 import { districtBoundaries, subDistrictBoundaries } from './boundaries'
 import type { Year } from './years'
@@ -46,8 +46,9 @@ export type AreaRow = RolledUpResult & {
 
 export type ComparisonArea = { id: string; name: string; color: string; level: AreaLevel }
 
+/** Every OPS in the area, all types (the Dashboard's OPS count KPI). */
 export function totalOpsCount(counts: Record<OpsType, number>): number {
-  return opsTypeValues.reduce((sum, type) => sum + counts[type], 0)
+  return opsCountForType(counts, 'all')
 }
 
 /** A sub-district's, district's, or Bangkok's result for the year; undefined for an unknown id. */
