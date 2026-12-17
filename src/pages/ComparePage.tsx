@@ -314,7 +314,7 @@ export function ComparePage() {
         {comparisonItems.every((item) => !item.row) ? (
           <DataStateNotice year={comparisonItems[0]?.year ?? year} />
         ) : (
-          <CompareKpiGrid items={comparisonItems} t={t} />
+          <CompareKpiGrid items={comparisonItems} t={t} language={language} />
         )}
       </Card>
 

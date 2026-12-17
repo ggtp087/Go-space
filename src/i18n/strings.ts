@@ -302,6 +302,8 @@ export const en = {
     metricAccessibility: 'Accessibility (400 m)',
     metricOpsShare: 'Open Public Space Share',
     populationNote: 'Population counts depend on area size, so compare areas of the same level.',
+    /** Header of the key-metrics grid's first column (screen readers only). */
+    metricColumnLabel: 'Metric',
     ofResidentsAccessible: 'accessible',
     accessibilityCaption: 'Accessibility (within 400 m)',
     accessibilityTooltip: 'Share of residents within a 400 m walk of an open public space',
@@ -852,6 +854,7 @@ export const th: DeepPartial<Strings> = {
     metricAccessibility: 'การเข้าถึง (400 เมตร)',
     metricOpsShare: 'สัดส่วนพื้นที่เปิดโล่งสาธารณะ',
     populationNote: 'จำนวนประชากรขึ้นกับขนาดพื้นที่ ใช้เทียบพื้นที่ระดับเดียวกัน',
+    metricColumnLabel: 'ตัวชี้วัด',
     ofResidentsAccessible: 'เข้าถึงได้',
     accessibilityCaption: 'การเข้าถึง (ภายใน 400 ม.)',
     accessibilityTooltip: 'สัดส่วนประชากรที่เดินถึงพื้นที่เปิดโล่งสาธารณะได้ภายใน 400 เมตร',

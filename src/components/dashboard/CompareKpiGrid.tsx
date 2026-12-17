@@ -1,105 +1,109 @@
 import { KPI_ICONS } from './kpiIcons'
-import { computeCountAxis } from './trendAxis'
-import { formatPct, PCT_DECIMALS } from '../../lib/format'
-import { totalOpsCount, type AreaRow } from '../../data/results'
+import { getEquationInputs, type EquationInputs } from '../../data/equationInputs'
+import { formatKpiValue, KPI_GROUPS, kpiGroupLabel, kpiHeading, kpiTone, kpiValue, type KpiId } from '../../data/kpiMetrics'
+import type { AreaRow } from '../../data/results'
+import type { Language } from '../../i18n/LanguageContext'
 import type { Strings } from '../../i18n/strings'
 
-type CompareItem = { key: string; color: string; row: AreaRow | undefined }
-
-type MetricFormat = 'percent' | 'count'
-
-type CompareKpiConfig = {
-  id: 'accessibility' | 'covered' | 'notCovered' | 'spaces' | 'opsShare'
-  heading: string
-  tone: 'green' | 'amber'
-  format: MetricFormat
-  /** Percent precision (PCT_DECIMALS); defaults to 1. */
-  decimals?: number
-  getValue: (row: AreaRow) => number
-}
-
-const MINI_CHART_HEIGHT = 108
-
-function buildConfigs(t: Strings): CompareKpiConfig[] {
-  return [
-    { id: 'accessibility', heading: t.dashboard.kpi.accessibilityHeading, tone: 'green', format: 'percent', getValue: (row) => row.access_pct },
-    { id: 'covered', heading: t.dashboard.kpi.coveredHeading, tone: 'green', format: 'count', getValue: (row) => Math.round(row.population_with_access) },
-    {
-      id: 'notCovered',
-      heading: t.dashboard.kpi.notCoveredHeading,
-      tone: 'amber',
-      format: 'count',
-      getValue: (row) => Math.round(row.total_population - row.population_with_access),
-    },
-    { id: 'spaces', heading: t.dashboard.kpi.spacesHeading, tone: 'green', format: 'count', getValue: (row) => totalOpsCount(row.ops_count) },
-    { id: 'opsShare', heading: t.dashboard.kpi.opsShareHeading, tone: 'green', format: 'percent', decimals: PCT_DECIMALS.share_ops_pct, getValue: (row) => row.share_ops_pct },
-  ]
-}
+export type CompareItem = { key: string; title: string; subtitle: string; color: string; row: AreaRow | undefined }
 
 /**
- * The Comparison page's "Key metrics" grid — one small chart per Dashboard
- * KPI (same order, icons, and headings), one bar per compared area in its
- * series color, labeled with its own value. No gaps between areas — each
- * area's values stand on their own.
+ * The Comparison page's "Key metrics": the Dashboard's eight figures (same
+ * order, groups, labels and formatting — data/kpiMetrics.ts) as a grid with
+ * the metrics as rows, grouped under the two equation labels, and one column
+ * per compared area (or year) in the order they were added. Each value has a
+ * thin bar in the area's series color, scaled to the largest value in its
+ * row (access % to 100%), so the row reads at a glance. No reference area
+ * and no differences: each area's values stand on their own.
  */
-export function CompareKpiGrid({ items, t }: { items: CompareItem[]; t: Strings }) {
-  const configs = buildConfigs(t)
-  const hasPopulationCharts = configs.some((c) => c.id === 'covered' || c.id === 'notCovered')
+export function CompareKpiGrid({ items, t, language }: { items: CompareItem[]; t: Strings; language: Language }) {
+  const inputs = items.map((item) => (item.row ? getEquationInputs(item.row) : null))
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {configs.map((config) => (
-          <CompareKpiMiniChart key={config.id} config={config} items={items} />
+      <table className="w-full table-fixed border-collapse text-[12.5px]">
+        <colgroup>
+          <col className="w-[210px]" />
+          {items.map((item) => (
+            <col key={item.key} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col" className="pb-2 text-left">
+              <span className="sr-only">{t.compare.metricColumnLabel}</span>
+            </th>
+            {items.map((item) => (
+              <th key={item.key} scope="col" className="px-2 pb-2 text-right align-bottom font-normal">
+                <span className="flex items-center justify-end gap-1.5">
+                  <span className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: item.color }} />
+                  <span className="truncate text-[12.5px] font-bold text-ink" title={item.title}>
+                    {item.title}
+                  </span>
+                </span>
+                <span className="block truncate text-[11px] text-slate" title={item.subtitle}>
+                  {item.subtitle}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {KPI_GROUPS.map((group) => (
+          <tbody key={group.id}>
+            <tr>
+              <th scope="colgroup" colSpan={items.length + 1} className="border-t border-line pb-1 pt-3 text-left text-[11.5px] font-bold text-mist">
+                {kpiGroupLabel(group.id, t)}
+              </th>
+            </tr>
+            {group.kpis.map((id) => (
+              <MetricRow key={id} id={id} items={items} inputs={inputs} t={t} language={language} />
+            ))}
+          </tbody>
         ))}
-      </div>
-      {hasPopulationCharts && <p className="mt-3 text-[11px] text-mist">{t.compare.populationNote}</p>}
+      </table>
+      <p className="mt-3 text-[11px] text-mist">{t.compare.populationNote}</p>
     </div>
   )
 }
 
-function CompareKpiMiniChart({ config, items }: { config: CompareKpiConfig; items: CompareItem[] }) {
-  const values = items.map((item) => (item.row ? config.getValue(item.row) : null))
-  const numericValues = values.filter((v): v is number => v !== null)
-  const axisMax =
-    config.format === 'percent'
-      ? config.id === 'accessibility'
-        ? 100
-        : Math.max(1, computeCountAxis(numericValues).max)
-      : computeCountAxis(numericValues).max
-
+function MetricRow({ id, items, inputs, t, language }: { id: KpiId; items: CompareItem[]; inputs: (EquationInputs | null)[]; t: Strings; language: Language }) {
+  const values = inputs.map((input) => (input ? kpiValue(input, id) : null))
+  const rowMax = id === 'accessibility' ? 100 : Math.max(0, ...values.filter((v): v is number => v !== null))
+  const tone = kpiTone(id)
   return (
-    <div className="min-w-0 rounded-[14px] border border-line bg-card p-3">
-      <div className="flex items-center gap-2">
-        <div
-          className={`flex h-7 w-7 flex-none items-center justify-center rounded-[8px] ${
-            config.tone === 'amber' ? 'bg-accent-100 text-accent-700' : 'bg-green-100 text-green-700'
-          }`}
-        >
-          {KPI_ICONS[config.id]}
-        </div>
-        <h4 className="flex min-h-[28px] min-w-0 flex-1 items-center text-[11.5px] font-semibold leading-tight text-ink">{config.heading}</h4>
-      </div>
-      <div className="mt-3 flex items-end justify-center gap-1.5" style={{ height: MINI_CHART_HEIGHT }}>
-        {items.map((item, index) => {
-          const value = values[index]
-          return (
-            <div key={item.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-              {value === null ? (
-                <span className="text-[10px] font-bold text-mist">—</span>
-              ) : (
-                <div
-                  className="relative w-full max-w-[22px] rounded-t-[4px]"
-                  style={{ height: Math.max(3, (value / axisMax) * (MINI_CHART_HEIGHT - 18)), background: item.color }}
-                >
-                  <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[9.5px] font-bold text-ink tabular-nums">
-                    {config.format === 'percent' ? formatPct(value, config.decimals ?? 1) : value.toLocaleString()}
-                  </span>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
+    <tr className="border-t border-line/60">
+      <th scope="row" className="py-2 pr-2 text-left font-semibold text-ink">
+        <span className="flex items-center gap-2">
+          <span
+            className={`flex h-6 w-6 flex-none items-center justify-center rounded-[7px] [&_svg]:h-3.5 [&_svg]:w-3.5 ${
+              tone === 'amber' ? 'bg-accent-100 text-accent-700' : 'bg-green-100 text-green-700'
+            }`}
+          >
+            {KPI_ICONS[id]}
+          </span>
+          <span className="min-w-0">{kpiHeading(id, t)}</span>
+        </span>
+      </th>
+      {items.map((item, index) => {
+        const input = inputs[index]
+        const value = values[index]
+        return (
+          <td key={item.key} className="px-2 py-2 text-right align-middle">
+            {input && value !== null ? (
+              <>
+                <span className="block font-bold text-ink tabular-nums">{formatKpiValue(input, id, language)}</span>
+                <span className="mt-1 block h-1 w-full rounded-full bg-bg" aria-hidden="true">
+                  <span
+                    className="ml-auto block h-1 rounded-full"
+                    style={{ width: `${rowMax > 0 ? Math.max(2, (value / rowMax) * 100) : 0}%`, background: item.color }}
+                  />
+                </span>
+              </>
+            ) : (
+              <span className="text-mist">—</span>
+            )}
+          </td>
+        )
+      })}
+    </tr>
   )
 }

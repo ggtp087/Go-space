@@ -12,6 +12,7 @@ import { CoverageStackedBar, type CoverageMode } from '../components/dashboard/C
 import { DeltaBadge } from '../components/dashboard/DeltaBadge'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
 import { WidgetInfo, type WidgetInfoId } from '../components/ui/WidgetInfo'
+import { formatKpiValue, KPI_GROUPS, kpiGroupLabel, kpiHeading, kpiTone, type KpiId } from '../data/kpiMetrics'
 import { getEquationInputs, type EquationInputs } from '../data/equationInputs'
 import { DeltaBarChart } from '../components/dashboard/DeltaBarChart'
 import { KPI_ICONS } from '../components/dashboard/kpiIcons'
@@ -31,8 +32,6 @@ import { accessibilityColor, getAccessibilityBrackets } from '../data/accessibil
 import { formatPct, formatPctNumber, PCT_DECIMALS, shownPctChange } from '../lib/format'
 import type { Year } from '../data/years'
 import { BANGKOK_AREA_ID, getAllSubDistrictOptions, getAreaMeta, getAreaRow, getChildAreaRows, getDistrictOptions, getMetricSeries, totalOpsCount, type AreaRow } from '../data/results'
-
-type KpiId = 'totalPopulation' | 'covered' | 'notCovered' | 'accessibility' | 'totalArea' | 'opsArea' | 'opsShare' | 'spaces'
 
 /** Each tile's ⓘ text (strings.ts info.widgets). */
 const KPI_INFO: Record<KpiId, WidgetInfoId> = {
@@ -58,32 +57,32 @@ type KpiCardConfig = {
 /**
  * The Dashboard tiles for the focus area/year, in two rows of four — the
  * inputs and result of each SDG 11.7.1 equation, so nobody has to add the
- * numbers up by hand:
- *   Eq. 2.1  total area | OPS area | share of OPS | number of OPS
- *   Eq. 2.4  total population | with access | without access | access %
+ * numbers up by hand. Order, groups, labels and value formatting come from
+ * data/kpiMetrics.ts, shared with the Comparison key metrics.
  */
 function buildKpiRows(inputs: EquationInputs, year: Year, t: Strings, language: Language): { label: string; kpis: KpiCardConfig[] }[] {
   const k = t.dashboard.kpi
-  return [
-    {
-      label: k.areaRowLabel,
-      kpis: [
-        { id: 'totalArea', value: formatAreaAuto(inputs.totalAreaSqm, language), heading: k.tileTotalArea, description: k.tileTotalAreaDescription, tone: 'green' },
-        { id: 'opsArea', value: formatAreaAuto(inputs.opsAreaSqm, language), heading: k.tileOpsArea, description: k.tileOpsAreaDescription, tone: 'green' },
-        { id: 'opsShare', value: formatPct(inputs.sharePct, PCT_DECIMALS.share_ops_pct), heading: k.tileOpsShare, description: k.opsShareDescription, tone: 'green', tag: k.sdgTag },
-        { id: 'spaces', value: inputs.opsCount.toLocaleString(), heading: k.tileOpsCount, description: k.spacesDescription.replace('{year}', formatYear(year, language)), tone: 'green' },
-      ],
-    },
-    {
-      label: k.populationRowLabel,
-      kpis: [
-        { id: 'totalPopulation', value: inputs.totalPopulation.toLocaleString(), heading: k.tileTotalPopulation, description: k.tileTotalPopulationDescription, tone: 'green' },
-        { id: 'covered', value: inputs.withAccess.toLocaleString(), heading: k.tileWithAccess, description: k.coveredDescription, tone: 'green' },
-        { id: 'notCovered', value: inputs.withoutAccess.toLocaleString(), heading: k.tileWithoutAccess, description: k.notCoveredDescription, tone: 'amber' },
-        { id: 'accessibility', value: formatPct(inputs.accessPct, PCT_DECIMALS.access_pct), heading: k.tileAccessPct, description: k.accessibilityDescription, tone: 'green', tag: k.sdgTag },
-      ],
-    },
-  ]
+  const descriptions: Record<KpiId, string> = {
+    totalArea: k.tileTotalAreaDescription,
+    opsArea: k.tileOpsAreaDescription,
+    opsShare: k.opsShareDescription,
+    spaces: k.spacesDescription.replace('{year}', formatYear(year, language)),
+    totalPopulation: k.tileTotalPopulationDescription,
+    covered: k.coveredDescription,
+    notCovered: k.notCoveredDescription,
+    accessibility: k.accessibilityDescription,
+  }
+  return KPI_GROUPS.map((group) => ({
+    label: kpiGroupLabel(group.id, t),
+    kpis: group.kpis.map((id) => ({
+      id,
+      value: formatKpiValue(inputs, id, language),
+      heading: kpiHeading(id, t),
+      description: descriptions[id],
+      tone: kpiTone(id),
+      tag: id === 'opsShare' || id === 'accessibility' ? k.sdgTag : undefined,
+    })),
+  }))
 }
 
 /** An area as formatAreaAuto shows it, back in m²: whole m² below 0.01 km², otherwise 0.01 km² (10,000 m²) steps. */
