@@ -37,6 +37,10 @@ type ComparisonItem = {
   /** The year this item's figures are for (the shown year, or each year in "compare years"). */
   year: Year
   row: AreaRow | undefined
+  /** Key-metrics header: the area's name, its level ("Sub-district · Sathon"), and — only when the columns' years differ — the year. */
+  areaName: string
+  levelText: string
+  yearText?: string
 }
 
 const MAX_COMPARISON_AREAS = 5
@@ -50,6 +54,16 @@ function displayName(area: { id: string; name: string }, language: Language): st
 function levelBadgeText(area: ComparisonArea, t: Strings): string {
   if (area.id === BANGKOK_AREA_ID) return t.adminLevel.bangkok
   return area.level === 'district' ? t.adminLevel.district : t.adminLevel.subDistrict
+}
+
+/** An area's level for the key-metrics header: "Bangkok", "District", or "Sub-district · <district>". */
+function areaLevelText(id: string, t: Strings, language: Language): string {
+  if (id === BANGKOK_AREA_ID) return t.adminLevel.bangkok
+  const meta = getAreaMeta(id, language)
+  if (meta?.level === 'sub-district') {
+    return t.compare.levelWithParent.replace('{level}', t.adminLevel.subDistrict).replace('{parent}', meta.parentName ?? '')
+  }
+  return t.adminLevel.district
 }
 
 /** Bangkok + every district + every sub-district (with its parent district named) — one flat, mixed-level pool to add from. */
@@ -187,6 +201,8 @@ export function ComparePage() {
           color: a.color,
           year,
           row: getAreaRow(a.id, year, language),
+          areaName: displayName(a, language),
+          levelText: areaLevelText(a.id, t, language),
         }))
       : selectedYears.map((y, index) => ({
           key: `${yearsAreaId}-${y}`,
@@ -195,7 +211,17 @@ export function ComparePage() {
           color: comparisonPalette[index % comparisonPalette.length],
           year: y,
           row: getAreaRow(yearsAreaId, y, language),
+          areaName: yearsAreaMeta?.name ?? '',
+          levelText: areaLevelText(yearsAreaId, t, language),
+          yearText: formatYear(y, language),
         }))
+  // One year for every column (compare areas) goes next to the card title;
+  // different years (compare years) are shown under each column instead.
+  const keyMetricsYears = new Set(comparisonItems.map((item) => item.year))
+  const keyMetricsTitle =
+    keyMetricsYears.size === 1
+      ? t.compare.chartTitleWithYear.replace('{title}', t.compare.chartTitle).replace('{year}', formatYear(comparisonItems[0].year, language))
+      : t.compare.chartTitle
 
   const yearsAccessSeries = getMetricSeries(yearsAreaId, 'access_pct')
   const yearsShareSeries = getMetricSeries(yearsAreaId, 'share_ops_pct')
@@ -297,24 +323,18 @@ export function ComparePage() {
 
       <Card
         className="mt-8"
-        title={t.compare.chartTitle}
+        title={keyMetricsTitle}
         note={t.common.dataSourceTag}
         info={<WidgetInfo id="compareKeyMetrics" name={t.compare.chartTitle} />}
-        actions={
-          <div className="flex gap-4">
-            {comparisonItems.map((item) => (
-              <span key={item.key} className="flex items-center gap-1.5 text-xs font-semibold text-slate">
-                <span className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: item.color }} />
-                {item.title}
-              </span>
-            ))}
-          </div>
-        }
       >
         {comparisonItems.every((item) => !item.row) ? (
           <DataStateNotice year={comparisonItems[0]?.year ?? year} />
         ) : (
-          <CompareKpiGrid items={comparisonItems} t={t} language={language} />
+          <CompareKpiGrid
+            items={comparisonItems.map((item) => ({ key: item.key, title: item.areaName, levelText: item.levelText, yearText: keyMetricsYears.size > 1 ? item.yearText : undefined, color: item.color, row: item.row }))}
+            t={t}
+            language={language}
+          />
         )}
       </Card>
 

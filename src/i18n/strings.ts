@@ -299,6 +299,10 @@ export const en = {
     addArea: 'Add area (up to 5)',
     addCurrentSelection: 'Add "{name}"',
     chartTitle: 'Key metrics, side by side',
+    /** The key-metrics card title with its one year: "Key metrics, side by side · 2025". */
+    chartTitleWithYear: '{title} · {year}',
+    /** A sub-district's level under its name in the key-metrics header: "Sub-district · Sathon". */
+    levelWithParent: '{level} · {parent}',
     metricAccessibility: 'Accessibility (400 m)',
     metricOpsShare: 'Open Public Space Share',
     populationNote: 'Population counts depend on area size, so compare areas of the same level.',
@@ -851,6 +855,8 @@ export const th: DeepPartial<Strings> = {
     addArea: 'เพิ่มพื้นที่ (สูงสุด 5)',
     addCurrentSelection: 'เพิ่ม "{name}"',
     chartTitle: 'ตัวชี้วัดหลัก เทียบกัน',
+    chartTitleWithYear: '{title} · พ.ศ. {year}',
+    levelWithParent: '{level} · {parent}',
     metricAccessibility: 'การเข้าถึง (400 เมตร)',
     metricOpsShare: 'สัดส่วนพื้นที่เปิดโล่งสาธารณะ',
     populationNote: 'จำนวนประชากรขึ้นกับขนาดพื้นที่ ใช้เทียบพื้นที่ระดับเดียวกัน',
