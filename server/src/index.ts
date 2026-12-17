@@ -9,6 +9,7 @@ const { createApp } = await import('./app.js')
 const { pool } = await import('./db.js')
 const { verifyOpsTypes } = await import('./opsTypes.js')
 const { loadYears } = await import('./years.js')
+const { describeMailMode } = await import('./mailer.js')
 
 const port = Number(process.env.PORT ?? 3001)
 
@@ -20,6 +21,7 @@ try {
   // Still start, so /api/health can report the problem.
   console.error('[api] startup check failed:', error)
 }
+console.info(describeMailMode())
 
 const server = createApp().listen(port, () => console.info(`[api] listening on http://localhost:${port}`))
 

@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "build:server": "npm --prefix server run build",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --dir src && npm --prefix server test",
     "preview": "vite preview"
   },
   "dependencies": {

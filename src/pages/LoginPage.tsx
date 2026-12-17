@@ -6,8 +6,8 @@ import { ApiError } from '../data/api/client'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useAuth } from '../state/AuthContext'
 
-/** Router state other pages pass to /login: `registered` after sign-up, `from` = the page to return to. */
-export type LoginLocationState = { registered?: boolean; from?: string } | null
+/** Router state other pages pass to /login: `registered` after sign-up, `passwordReset` after a password reset, `from` = the page to return to. */
+export type LoginLocationState = { registered?: boolean; passwordReset?: boolean; from?: string } | null
 
 type LoginError = 'fieldsRequired' | 'invalidCredentials' | 'rateLimited' | 'requestFailed'
 
@@ -51,9 +51,9 @@ export function LoginPage() {
       <h2 className="text-2xl font-bold text-ink">{t.auth.login.title}</h2>
       <p className="mb-7 mt-1.5 text-[13.5px] leading-relaxed text-slate">{t.auth.login.subtitle}</p>
 
-      {state?.registered && !error && (
+      {(state?.registered || state?.passwordReset) && !error && (
         <p role="status" className="mb-5 rounded-[9px] border border-green-100 bg-green-50 px-3.5 py-2.5 text-[13px] font-semibold text-green-800">
-          {t.auth.login.accountCreated}
+          {state.passwordReset ? t.auth.login.passwordResetDone : t.auth.login.accountCreated}
         </p>
       )}
       {error && (
@@ -84,9 +84,8 @@ export function LoginPage() {
           showPasswordToggle
         />
 
-        {/* Password reset isn't wired to the server yet (app.password_reset_tokens is unused); the link still opens the existing page. */}
         <div className="flex justify-end">
-          <Link to="/reset-password" className="text-[13px] font-semibold text-green-700">
+          <Link to="/forgot-password" className="text-[13px] font-semibold text-green-700">
             {t.auth.login.forgotPassword}
           </Link>
         </div>

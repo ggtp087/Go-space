@@ -15,8 +15,32 @@ function jwtSecret(): string {
   return secret
 }
 
-export function setSessionCookie(res: Response, userId: number): void {
-  const token = jwt.sign({ sub: String(userId) }, jwtSecret(), { algorithm: 'HS256', expiresIn: `${SESSION_HOURS}h` })
+// Sessions end when the password changes (reset or change-password): every
+// JWT carries the user's users.updated_at at the time it was issued (claim
+// "pwc", the exact timestamp as text), and requireAuth rejects a token whose
+// pwc no longer matches the database. In this app users.updated_at is only
+// written when the password changes (profile edits write
+// user_profiles.updated_at; sign-in writes last_login_at) — anything that
+// starts writing users.updated_at for another reason will also end sessions.
+// An exact match on the stored value avoids the sub-second race of comparing
+// it with the JWT's whole-second "iat".
+const PASSWORD_CHANGED_SQL = `to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.US')`
+
+/** users.updated_at as the session's "password changed at" stamp (null if the user doesn't exist). */
+export async function passwordChangedStamp(db: PoolClient | typeof appPool, userId: number): Promise<string | null> {
+  const { rows } = await db.query<{ pwc: string }>(`select ${PASSWORD_CHANGED_SQL} as pwc from app.users where user_id = $1`, [userId])
+  return rows[0]?.pwc ?? null
+}
+
+/** Signs the session for the user's current password (pwc = their users.updated_at). */
+export async function startSession(res: Response, userId: number, db: PoolClient | typeof appPool = appPool): Promise<void> {
+  const pwc = await passwordChangedStamp(db, userId)
+  if (pwc === null) throw new HttpError(401, 'Not signed in', 'UNAUTHENTICATED')
+  setSessionCookie(res, userId, pwc)
+}
+
+function setSessionCookie(res: Response, userId: number, pwc: string): void {
+  const token = jwt.sign({ sub: String(userId), pwc }, jwtSecret(), { algorithm: 'HS256', expiresIn: `${SESSION_HOURS}h` })
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -30,24 +54,37 @@ export function clearSessionCookie(res: Response): void {
   res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' })
 }
 
-/** The signed-in user's id from the session cookie, or null (missing, expired, or tampered). */
-export function sessionUserId(req: Request): number | null {
+/** The session cookie's claims if its signature and expiry are valid (not yet checked against the database). */
+function sessionClaims(req: Request): { userId: number; pwc: string } | null {
   const token: unknown = req.cookies?.[SESSION_COOKIE]
   if (typeof token !== 'string' || !token) return null
   try {
     const payload = jwt.verify(token, jwtSecret(), { algorithms: ['HS256'] })
-    const id = typeof payload === 'object' ? Number(payload.sub) : NaN
-    return Number.isInteger(id) && id > 0 ? id : null
+    if (typeof payload !== 'object') return null
+    const id = Number(payload.sub)
+    const pwc = typeof payload.pwc === 'string' ? payload.pwc : null
+    return Number.isInteger(id) && id > 0 && pwc ? { userId: id, pwc } : null
   } catch {
     return null
   }
 }
 
+/**
+ * The signed-in user's id, or null: no cookie, expired or tampered, the user
+ * no longer exists, or the password changed after the session was issued.
+ */
+export async function sessionUserId(req: Request): Promise<number | null> {
+  const claims = sessionClaims(req)
+  if (!claims) return null
+  const current = await passwordChangedStamp(appPool, claims.userId)
+  return current !== null && current === claims.pwc ? claims.userId : null
+}
+
 export type AuthedRequest = Request & { userId: number }
 
 /** 401 unless a valid session cookie is present; sets req.userId. */
-export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
-  const userId = sessionUserId(req)
+export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  const userId = await sessionUserId(req)
   if (userId === null) throw new HttpError(401, 'Not signed in', 'UNAUTHENTICATED')
   ;(req as AuthedRequest).userId = userId
   next()
@@ -103,12 +140,20 @@ export function parseId(raw: unknown): number | null {
 
 // --- Activity log (app.user_activity_logs) -----------------------------------
 
-export type ActivityAction = 'register' | 'login' | 'login_failed' | 'logout' | 'profile_update' | 'password_change'
+export type ActivityAction =
+  | 'register'
+  | 'login'
+  | 'login_failed'
+  | 'logout'
+  | 'profile_update'
+  | 'password_change'
+  | 'password_reset_requested'
+  | 'password_reset_completed'
 
 /**
- * user_id when the user is known; attempted_email only for a failed sign-in
- * with an email that matches no account (data dictionary). The table's CHECK
- * requires one of the two.
+ * user_id when the user is known; attempted_email only when the email matches
+ * no account — a failed sign-in (data dictionary) or a password reset request
+ * for an unknown email. The table's CHECK requires one of the two.
  */
 export async function logActivity(
   db: PoolClient | typeof appPool,

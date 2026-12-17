@@ -6,7 +6,7 @@ import { districtBoundaries, subDistrictBoundaries } from '../../data/boundaries
 import { fillYearRange } from '../../data/years'
 
 /**
- * Shell for the signed-out flows (login, register, reset password): a fixed
+ * Shell for the signed-out flows (login, register, forgot / reset password): a fixed
  * green brand panel on the left, and a centered form slot on the right.
  *
  * The panel's background texture is a generic decorative pattern, not real
@@ -17,7 +17,7 @@ export function AuthLayout() {
   const { pathname } = useLocation()
   const brandCopy = pathname.startsWith('/register')
     ? t.auth.register
-    : pathname.startsWith('/reset-password')
+    : pathname.startsWith('/reset-password') || pathname.startsWith('/forgot-password')
       ? t.auth.resetPassword
       : t.auth.login
 

@@ -61,15 +61,23 @@ but are never served. A year inside the range without results is a data error (5
 | `POST /api/auth/logout` | clears the cookie |
 | `GET /api/auth/me` | the signed-in user, or 401 |
 | `PATCH /api/account/profile` | names, `department_id` (session required) |
-| `POST /api/account/password` | `current_password`, `new_password`; 400 `WRONG_CURRENT_PASSWORD` |
+| `POST /api/account/password` | `current_password`, `new_password`; 400 `WRONG_CURRENT_PASSWORD`; ends the user's other sessions and renews this one |
+| `POST /api/auth/forgot-password` | `email`, `language` (`en`/`th`); always the same 200 after ≥ 0.7 s, whether or not the account exists; 429 `RATE_LIMITED` (10 per IP and 3 per email per 15 min) |
+| `POST /api/auth/reset-password` | `token`, `new_password`; 400 `INVALID_RESET_TOKEN` for a wrong, used or expired token; ends every session of the user; 429 after 20 attempts per IP per 15 min |
 
 Sessions are a JWT (HS256, 8 h) in the httpOnly cookie `gospace_session`
 (`SameSite=Lax`, `Secure` when `NODE_ENV=production`); the client never
 stores a token. Passwords are bcrypt (cost 12): at least 10 characters with
 a number and a symbol. Validation errors are 400 with `code` and a `fields`
 map of per-field codes, which the client translates (EN + TH). Register,
-login, failed login, logout, profile and password changes are written to
-`app.user_activity_logs`.
+login, failed login, logout, profile and password changes, and password
+reset requests / completions are written to `app.user_activity_logs`
+(a reset request for an unknown email: `attempted_email`, no user).
+
+A password change or reset ends every existing session: each JWT carries the
+user's `users.updated_at` at issue (claim `pwc`), and a session whose `pwc`
+no longer matches the database is rejected (401). `users.updated_at` is only
+written when the password changes.
 
 `JWT_SECRET` (server/.env, at least 32 characters, unique per deployment):
 
@@ -77,8 +85,20 @@ login, failed login, logout, profile and password changes are written to
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
 ```
 
-Password reset is not implemented: the "Forgot password?" page is still the
-static design and `app.password_reset_tokens` is unused.
+### Password reset (FR-03)
+
+`/forgot-password` → emailed link `APP_BASE_URL/reset-password?token=…`
+(32 random bytes; only its SHA-256 hash is stored in
+`app.password_reset_tokens`, valid 30 minutes, one use; requesting a new link
+expires the older unused ones). Email settings in `server/.env`: `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_BASE_URL` (see
+`.env.example`; Gmail needs an app password). Without SMTP and only with
+`NODE_ENV=development` (set by `npm run dev`), the link is printed to the
+server console instead, and the startup log says so; never in production.
+
+Tests: `npm --prefix server test` (Vitest + supertest, against the local
+database; each test file creates `gospace-test-…@example.test` accounts and
+deletes them and their log rows afterwards).
 
 Bad parameters (year not an integer or not an analysis year, unknown level
 or type, malformed bbox) return 400 with a message. `bbox` is

@@ -2,13 +2,15 @@ import compression from 'compression'
 import cookieParser from 'cookie-parser'
 import express, { type ErrorRequestHandler } from 'express'
 import { metaRouter } from './routes/meta.js'
-import { authRouter } from './routes/auth.js'
+import { createAuthRouter } from './routes/auth.js'
+import { createPasswordResetRouter, type PasswordResetLimits } from './routes/passwordReset.js'
 import { layersRouter } from './routes/layers.js'
 import { opsRouter } from './routes/ops.js'
 import { resultsRouter } from './routes/results.js'
 import { HttpError } from './validate.js'
 
-export function createApp() {
+/** The Express app. Tests may pass lower password-reset rate limits. */
+export function createApp(options: { passwordResetLimits?: PasswordResetLimits } = {}) {
   const app = express()
   app.disable('x-powered-by')
   // GeoJSON compresses ~5–10×; the zoomed-in layers are the main beneficiaries.
@@ -16,7 +18,7 @@ export function createApp() {
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())
 
-  app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, authRouter)
+  app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, createAuthRouter(), createPasswordResetRouter(options.passwordResetLimits))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
