@@ -138,8 +138,8 @@ opsRouter.get('/ops/nearby', async (req, res) => {
  * GET /api/ops/:ops_id?year=
  * One OPS: polygon, entrances, and its analysis for the year — reachable
  * network (+ length), 400 m service area (+ area), and population covered.
- * population_covered is per-OPS only (overlay_results) and is null while the
- * year's population results are pending. Never sum it across OPS.
+ * population_covered is per-OPS only (overlay_results), null if the OPS has
+ * no overlay row for the year. Never sum it across OPS.
  */
 opsRouter.get('/ops/:ops_id', async (req, res) => {
   const opsId = parseInteger(req.params.ops_id, 'ops_id')
@@ -204,7 +204,6 @@ opsRouter.get('/ops/:ops_id', async (req, res) => {
       service_area_sqm: a?.service_area_sqm ?? null,
       service_area: a?.service_area ?? null,
       population_covered: a?.population_covered ?? null,
-      population_status: a?.population_covered == null ? 'pending' : 'ok',
     },
   })
 })

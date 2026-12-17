@@ -189,7 +189,7 @@ export function AccessibilityChoropleth({
       (feature?: Feature<Geometry, { id: string }>) => {
         if (!feature) return {}
         const stats = getAssessmentResult(feature.properties.id, year)
-        // No result (pending year): neutral grey, not the 0–19.9% class color.
+        // No result: neutral grey, not the 0–19.9% class color.
         return getChoroplethStyle(stats ? getAccessibilityColor(stats.access_pct) : NO_RESULT_FILL, { interactive })
       },
     [year, interactive],

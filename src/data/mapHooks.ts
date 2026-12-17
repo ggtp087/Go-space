@@ -24,7 +24,7 @@ export type OpsAnalysis = {
   ops_id: string
   network: MultiLineString
   serviceArea: MultiPolygon
-  /** Per-OPS only (never summed); null while the year's population results are pending. */
+  /** Per-OPS only (never summed); null if the OPS has no overlay result for the year. */
   populationCovered: number | null
   networkLengthM: number
   serviceAreaSqm: number

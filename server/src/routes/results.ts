@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { query } from '../db.js'
 import { OPS_COUNT_COLUMNS, OPS_TYPE_KEYS, opsCountObject } from '../opsTypes.js'
 import { HttpError, badRequest, parseAreaCode, parseEnum, parseInteger } from '../validate.js'
+import { MAX_YEAR, MIN_YEAR } from '../yearRange.js'
 import { loadYears, resolveYear } from '../years.js'
 
 export const resultsRouter = Router()
@@ -106,8 +107,7 @@ function toApiRow(row: ResultRow) {
 
 /**
  * GET /api/results?year=&level=subdistrict|district|bangkok[&district=1001]
- * One row per area for the year. A year whose analysis has no results yet
- * (2026 before registry data) returns status "pending" and no rows — never zeros.
+ * One row per area for the year (MIN_YEAR..MAX_YEAR, 400 otherwise).
  */
 resultsRouter.get('/results', async (req, res) => {
   const year = parseInteger(req.query.year, 'year')
@@ -120,22 +120,18 @@ resultsRouter.get('/results', async (req, res) => {
   }
 
   const info = await resolveYear(year)
-  if (info.status === 'pending' || info.assessment_id === null) {
-    res.json({ year, status: 'pending', level, rows: [] })
-    return
-  }
 
   const params: unknown[] = [info.assessment_id, year]
   if (district) params.push(district)
   const rows = await query<ResultRow>(`results ${level}`, sqlFor(level, Boolean(district)), params)
   if (district && rows.length === 0) throw new HttpError(404, `Unknown district ${district}`)
-  res.json({ year, status: 'ok', level, rows: rows.map(toApiRow) })
+  res.json({ year, level, rows: rows.map(toApiRow) })
 })
 
 /**
  * GET /api/results/series?area=<bangkok|district code|sub-district code>
- * The area's figures for every analysis year (summed, then divided). Years
- * without results come back with null values and status "pending".
+ * The area's figures for every analysis year in MIN_YEAR..MAX_YEAR (summed,
+ * then divided).
  */
 resultsRouter.get('/results/series', async (req, res) => {
   const area = parseAreaCode(req.query.area)
@@ -148,10 +144,9 @@ resultsRouter.get('/results/series', async (req, res) => {
   )
   if (!exists[0]?.ok) throw new HttpError(404, `Unknown area ${area}`)
 
-  await loadYears() // integrity guard (one analysis per year, one assessment per analysis)
+  await loadYears() // integrity guard (one analysis per year, one assessment per analysis, results for every year)
   const rows = await query<{
     year: number
-    result_count: number
     total_area_sqm: number | null
     ops_area_sqm: number | null
     total_population: number | null
@@ -167,7 +162,6 @@ resultsRouter.get('/results/series', async (req, res) => {
         where $1 = 'bangkok' or d.district_code = $1 or s.subdistrict_code = $1
      )
      select an.analysis_year as year,
-            count(ar.result_id)::int as result_count,
             sum(ar.total_area_sqm) as total_area_sqm,
             sum(ar.ops_area_sqm) as ops_area_sqm,
             sum(ar.total_population) as total_population,
@@ -179,13 +173,11 @@ resultsRouter.get('/results/series', async (req, res) => {
        left join spatial.assessment_results ar
               on ar.assessment_id = a.assessment_id
              and ar.subdistrict_id in (select subdistrict_id from area_subdistricts)
+      where an.analysis_year between $2 and $3
       group by an.analysis_year
       order by an.analysis_year`,
-    [area],
+    [area, MIN_YEAR, MAX_YEAR],
   )
 
-  res.json({
-    area,
-    points: rows.map(({ result_count, ...row }) => ({ ...row, status: result_count > 0 ? 'ok' : 'pending' })),
-  })
+  res.json({ area, points: rows })
 })

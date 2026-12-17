@@ -4,8 +4,9 @@ import type { OpsType } from '../../config/opsTypes'
 // Response shapes of the read-only API (server/src/routes). snake_case to
 // match the database columns; values keep full precision.
 
-export type ApiYear = { year: number; analysis_id: number; population_year: number; status: 'ok' | 'pending' }
-export type ApiYearsResponse = { years: ApiYear[]; latest_year_with_results: number | null }
+export type ApiYear = { year: number; analysis_id: number; population_year: number }
+/** The years the app serves (the server's MIN_YEAR..MAX_YEAR) and the year the UI opens on. */
+export type ApiYearsResponse = { years: ApiYear[]; default_year: number }
 
 export type ApiResultRow = {
   id: string
@@ -20,7 +21,7 @@ export type ApiResultRow = {
   access_pct: number
   ops_count: Record<OpsType, number>
 }
-export type ApiResultsResponse = { year: number; status: 'ok' | 'pending'; level: string; rows: ApiResultRow[] }
+export type ApiResultsResponse = { year: number; level: string; rows: ApiResultRow[] }
 
 export type ApiOpsProperties = {
   ops_id: number
@@ -46,7 +47,6 @@ export type ApiOpsDetail = ApiOpsProperties & {
     service_area_sqm: number | null
     service_area: MultiPolygon | Polygon | null
     population_covered: number | null
-    population_status: 'ok' | 'pending'
   }
 }
 
@@ -54,8 +54,6 @@ export type ApiOpsDetail = ApiOpsProperties & {
 export type ApiViewportCollection<G extends Geometry, P> = FeatureCollection<G, P> & {
   zoom: number
   truncated: boolean
-  /** population-grid only: "pending" = no adjusted population for the year (no cells). */
-  status?: 'ok' | 'pending'
 }
 
 export type ApiServiceAreas = FeatureCollection<MultiPolygon | Polygon, { ops_id: number; ops_type: OpsType; service_area_sqm: number }>

@@ -3,7 +3,7 @@ import type { OpsType } from '../config/opsTypes'
 import { opsTypeValues } from '../config/opsTypes'
 import type { Language } from '../i18n/LanguageContext'
 import { localizedName } from '../i18n/localizedName'
-import { getApiResult, getAvailableYears, getLatestYearWithResults } from './api/store'
+import { getApiResult, getAvailableYears, getDefaultYear } from './api/store'
 import { districtBoundaries, subDistrictBoundaries } from './boundaries'
 import type { Year } from './years'
 
@@ -11,8 +11,8 @@ import type { Year } from './years'
 // (loaded once at startup, data/api/store.ts). Sub-district rows are
 // spatial.assessment_results; district and Bangkok rows are the server's SQL
 // sums of raw sub-district values, recomputed into percentages (never an
-// average of percentages). Nothing here invents a number: a year without
-// results (pending registry data) simply has no row.
+// average of percentages). Nothing here invents a number: an area without a
+// result simply has no row.
 
 export type AreaLevel = 'district' | 'sub-district'
 
@@ -50,7 +50,7 @@ export function totalOpsCount(counts: Record<OpsType, number>): number {
   return opsTypeValues.reduce((sum, type) => sum + counts[type], 0)
 }
 
-/** A sub-district's, district's, or Bangkok's result for the year; undefined for a pending year (or an unknown id). */
+/** A sub-district's, district's, or Bangkok's result for the year; undefined for an unknown id. */
 export function getAssessmentResult(areaId: string, year: Year): RolledUpResult | undefined {
   return getApiResult(areaId, year)
 }
@@ -134,7 +134,7 @@ export function getAllSubDistrictOptions(language: Language): { value: string; l
   }))
 }
 
-/** The area's value for every analysis year — null for a pending year (charts draw nothing there). */
+/** The area's value for every analysis year — null where there is no result (charts draw nothing there). */
 export function getMetricSeries(id: string, metric: MetricKey): { year: Year; value: number | null }[] {
   return getAvailableYears().map((year) => {
     const stats = getAssessmentResult(id, year)
@@ -144,12 +144,11 @@ export function getMetricSeries(id: string, metric: MetricKey): { year: Year; va
 
 /**
  * The Comparison page's starting set: the districts with the highest, median
- * and lowest accessibility in the latest year with results. Names here are
+ * and lowest accessibility in the default year (the latest). Names here are
  * only a seed — ComparePage re-resolves each name from its id on render.
  */
 export function getDefaultComparisonAreas(): ComparisonArea[] {
-  const year = getLatestYearWithResults()
-  if (year === null) return []
+  const year = getDefaultYear()
   const districtRows = getAreaRowsForYear('district', year, 'en').sort((a, b) => b.access_pct - a.access_pct)
   if (districtRows.length < 3) return []
   const picks = [districtRows[0], districtRows[Math.floor(districtRows.length / 2)], districtRows[districtRows.length - 1]]

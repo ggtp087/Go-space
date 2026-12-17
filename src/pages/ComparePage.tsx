@@ -21,9 +21,8 @@ import { useArea } from '../state/AreaContext'
 import { type AreaLevel, BANGKOK_AREA_ID, getDefaultComparisonAreas, getAllSubDistrictOptions, getAreaMeta, getAreaRow, getDistrictOptions, getFirstAreaId, getMetricSeries, type AreaRow, type ComparisonArea } from '../data/results'
 import { accessibilityColor } from '../data/accessibility'
 import { formatPct, formatPctNumber, PCT_DECIMALS } from '../lib/format'
-import type { Year } from '../data/years'
+import { fillYearRange, type Year } from '../data/years'
 import { comparisonPalette } from '../config/mapStyle'
-import { isPendingYear } from '../data/yearStatus'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
 
 type Mode = 'districts' | 'years'
@@ -36,8 +35,6 @@ type ComparisonItem = {
   color: string
   /** The year this item's figures are for (the shown year, or each year in "compare years"). */
   year: Year
-  /** The year exists but has no population results yet (pending registry data). */
-  pending: boolean
   row: AreaRow | undefined
 }
 
@@ -188,7 +185,6 @@ export function ComparePage() {
           subtitle: formatYear(year, language),
           color: a.color,
           year,
-          pending: isPendingYear(year),
           row: getAreaRow(a.id, year, language),
         }))
       : selectedYears.map((y, index) => ({
@@ -197,7 +193,6 @@ export function ComparePage() {
           subtitle: yearsAreaMeta?.name ?? '',
           color: comparisonPalette[index % comparisonPalette.length],
           year: y,
-          pending: isPendingYear(y),
           row: getAreaRow(yearsAreaId, y, language),
         }))
 
@@ -210,7 +205,7 @@ export function ComparePage() {
   const yearsShareAxis = useMemo(() => computeTrendYAxis(yearsShareSeries.map((point) => point.value)), [yearsShareSeries])
 
   // Overlaid per-area series for the "districts" mode trend card — every
-  // compared area's full 2017-2026 trajectory, in its own series color.
+  // compared area's full trajectory over every analysis year, in its own series color.
   const comparisonAccessSeries = useMemo(
     () => comparisonAreas.map((a) => ({ id: a.id, points: getMetricSeries(a.id, 'access_pct'), color: a.color, label: displayName(a, language) })),
     [comparisonAreas, language],
@@ -314,7 +309,7 @@ export function ComparePage() {
           </div>
         }
       >
-        {comparisonItems.every((item) => item.pending) ? (
+        {comparisonItems.every((item) => !item.row) ? (
           <DataStateNotice year={comparisonItems[0]?.year ?? year} />
         ) : (
           <CompareKpiGrid items={comparisonItems} t={t} />
@@ -323,7 +318,7 @@ export function ComparePage() {
 
       <Card
         className="mt-6"
-        title={t.compare.lineChartTitle}
+        title={fillYearRange(t.compare.lineChartTitle, language)}
         note={t.common.dataSourceTag}
         actions={
           mode === 'districts' ? (
@@ -332,7 +327,7 @@ export function ComparePage() {
               onChange={(value) => setTrendValueMode(value as TrendValueMode)}
               options={[
                 { value: 'actual', label: t.compare.trendModeActual },
-                { value: 'change', label: t.compare.trendModeChange },
+                { value: 'change', label: fillYearRange(t.compare.trendModeChange, language) },
               ]}
               fitContent
             />
@@ -408,7 +403,7 @@ export function ComparePage() {
                     <span className="flex-none rounded-full bg-bg px-2 py-0.5 text-[10.5px] font-semibold text-slate">
                       {levelBadgeText(a, t)}
                     </span>
-                    <span className="flex-none text-right font-bold text-ink tabular-nums">{row ? formatPct(row.access_pct) : isPendingYear(year) ? t.common.pendingShort : '—'}</span>
+                    <span className="flex-none text-right font-bold text-ink tabular-nums">{row ? formatPct(row.access_pct) : '—'}</span>
                   </div>
                 )
               })}

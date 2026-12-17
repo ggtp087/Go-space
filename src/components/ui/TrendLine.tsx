@@ -92,7 +92,7 @@ export function TrendLine({
               />
             ))}
             {coords.map((c) =>
-              // No value for the year (e.g. pending): nothing drawn, so it can't read as a 0.
+              // No value for the year: nothing drawn, so it can't read as a 0.
               c.y === null ? null : highlightYears.includes(c.year) ? (
                 <circle key={c.year} cx={c.x} cy={c.y} r={3.5} fill="#fff" stroke={color} strokeWidth={2}>
                   <title>

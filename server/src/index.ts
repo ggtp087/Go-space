@@ -15,7 +15,7 @@ const port = Number(process.env.PORT ?? 3001)
 try {
   await verifyOpsTypes()
   const years = await loadYears()
-  console.info(`[api] database ok — years ${years.map((y) => `${y.year}${y.status === 'pending' ? ' (pending)' : ''}`).join(', ')}`)
+  console.info(`[api] database ok — years ${years.map((y) => y.year).join(', ')}`)
 } catch (error) {
   // Still start, so /api/health can report the problem.
   console.error('[api] startup check failed:', error)

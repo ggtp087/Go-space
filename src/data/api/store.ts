@@ -11,7 +11,7 @@ type StoredResult = Omit<ApiResultRow, 'id' | 'name_en' | 'name_th' | 'parent_id
 
 const resultsByKey = new Map<string, StoredResult>()
 let yearInfo: ApiYear[] = []
-let latestYearWithResults: Year | null = null
+let defaultYear: Year | null = null
 
 function key(areaId: string, year: number): string {
   return `${areaId}__${year}`
@@ -22,10 +22,10 @@ const LEVELS = ['subdistrict', 'district', 'bangkok'] as const
 export async function loadApiStore(): Promise<void> {
   const years = await apiGet<ApiYearsResponse>('years')
   if (years.years.length === 0) throw new Error('The API returned no analysis years.')
+  if (!years.years.some((y) => y.year === years.default_year)) throw new Error(`The API's default year ${years.default_year} is not one of its years.`)
 
-  const okYears = years.years.filter((y) => y.status === 'ok').map((y) => y.year)
   const responses = await Promise.all(
-    okYears.flatMap((year) => LEVELS.map((level) => apiGet<ApiResultsResponse>('results', { year, level }))),
+    years.years.map((y) => y.year).flatMap((year) => LEVELS.map((level) => apiGet<ApiResultsResponse>('results', { year, level }))),
   )
 
   resultsByKey.clear()
@@ -36,25 +36,23 @@ export async function loadApiStore(): Promise<void> {
     }
   }
   yearInfo = years.years
-  latestYearWithResults = years.latest_year_with_results
+  defaultYear = years.default_year
 }
 
-/** A sub-district's, district's, or Bangkok's result for the year; undefined while the year is pending. */
+/** A sub-district's, district's, or Bangkok's result for the year; undefined for an unknown id or year. */
 export function getApiResult(areaId: string, year: number): StoredResult | undefined {
   return resultsByKey.get(key(areaId, year))
 }
 
-/** Every analysis year (spatial.analysis.analysis_year), ascending — pending years included. */
+/** The analysis years the API serves (spatial.analysis.analysis_year), ascending. */
 export function getAvailableYears(): Year[] {
   return yearInfo.map((y) => y.year)
 }
 
-export function isApiYearPending(year: number): boolean {
-  return yearInfo.find((y) => y.year === year)?.status === 'pending'
-}
-
-export function getLatestYearWithResults(): Year | null {
-  return latestYearWithResults
+/** The year the app opens on (the API's default_year; checked to be one of the years at load). */
+export function getDefaultYear(): Year {
+  if (defaultYear === null) throw new Error('getDefaultYear() called before loadApiStore()')
+  return defaultYear
 }
 
 /** Every loaded result with its area id and year (dev checks over the whole data set). */

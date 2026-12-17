@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { pool, query } from '../db.js'
 import { OPS_TYPE_KEY_BY_ID } from '../opsTypes.js'
 import { parseSearchQuery } from '../validate.js'
+import { DEFAULT_YEAR } from '../yearRange.js'
 import { loadYears } from '../years.js'
 
 export const metaRouter = Router()
@@ -18,16 +19,14 @@ metaRouter.get('/health', async (_req, res) => {
 })
 
 /**
- * GET /api/years — every analysis year. status "pending" = no sub-district
- * results yet (e.g. 2026 before registry data); the year stays selectable.
- * latest_year_with_results is the UI's default year.
+ * GET /api/years — the analysis years the app serves (MIN_YEAR..MAX_YEAR,
+ * ascending). default_year is the year the UI opens on.
  */
 metaRouter.get('/years', async (_req, res) => {
   const years = await loadYears()
-  const withResults = years.filter((y) => y.status === 'ok')
   res.json({
-    years: years.map(({ year, analysis_id, population_year, status }) => ({ year, analysis_id, population_year, status })),
-    latest_year_with_results: withResults.length ? withResults[withResults.length - 1].year : null,
+    years: years.map(({ year, analysis_id, population_year }) => ({ year, analysis_id, population_year })),
+    default_year: DEFAULT_YEAR,
   })
 })
 

@@ -50,6 +50,7 @@ import type { ApiViewportCollection } from '../data/api/client'
 import { useViewportLayer, type Viewport } from '../data/viewportLayers'
 import { useNearbySpaces, useOpsAnalysis, useOpsPoints, useServiceAreasById, type OpsAnalysis, type OpsPointProperties } from '../data/mapHooks'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
+import { fillYearRange } from '../data/years'
 import { opsTypeFilterValues, opsTypeValues, type OpsTypeFilter } from '../config/opsTypes'
 import { Chip } from '../components/ui/Chip'
 import { DonutChart } from '../components/ui/DonutChart'
@@ -286,7 +287,6 @@ export function MapPage() {
     viewport,
     populationOn && detailZoom,
   )
-  const populationPending = populationGrid.data?.status === 'pending'
   const opsPolygonZoom = layerState['open-spaces'] && zoom >= OPS_POLYGON_MIN_ZOOM
   const opsPolygons = useViewportLayer<ApiViewportCollection<Polygon | MultiPolygon, { ops_id: number; ops_type: OpsType }>>(
     'ops-polygons',
@@ -495,7 +495,7 @@ export function MapPage() {
   // a swatch for nothing.
   const showOpsSizeLegend = layerState['open-spaces'] && visibleOpsPoints.features.length > 0
 
-  // A short status line under a layer's toggle: why it isn't drawn yet, or that it's pending.
+  // A short status line under a layer's toggle: why it isn't drawn yet.
   function layerHint(layerId: string): string | null {
     if (layerId === 'street-network' && roadsOn) {
       if (!detailZoom) return t.map.zoomInRoads
@@ -503,7 +503,6 @@ export function MapPage() {
     }
     if (layerId === 'population' && populationOn) {
       if (!detailZoom) return t.map.zoomInPopulation
-      if (populationPending) return `${t.common.pendingTitle} (${formatYear(year, language)})`
       if (populationGrid.data?.truncated) return t.map.layerTruncated
     }
     if (layerId === 'street-network' && roadsOn && roads.error) return t.common.apiErrorTitle
@@ -564,7 +563,7 @@ export function MapPage() {
       swatch: <StyleSwatch background={mapStyle.swatchChipBackground[currentBasemap]} style={roadStyleByBasemap[currentBasemap]} />,
     })
   }
-  const populationDrawn = populationOn && detailZoom && !!populationGrid.data && !populationPending && populationGrid.data.features.length > 0
+  const populationDrawn = populationOn && detailZoom && !!populationGrid.data && populationGrid.data.features.length > 0
   if (highlightFeature) {
     legendRows.push({
       id: 'selected-area',
@@ -698,7 +697,7 @@ export function MapPage() {
             </Pane>
 
             <Pane name="population-pane" style={{ zIndex: 402, pointerEvents: 'none' }}>
-              {populationOn && detailZoom && populationGrid.data && !populationPending && (
+              {populationOn && detailZoom && populationGrid.data && (
                 <GeoJSON
                   key={`pop-${populationGrid.key}`}
                   data={populationGrid.data}
@@ -1002,7 +1001,7 @@ export function MapPage() {
 
         {focusHasAnyData && (
           <div className="mt-[18px]">
-            <SectionTitle>{t.map.trendSectionTitle}</SectionTitle>
+            <SectionTitle>{fillYearRange(t.map.trendSectionTitle, language)}</SectionTitle>
             <TrendLine points={trendSeries} highlightYears={[year]} language={language} noDataLabel={t.common.noData} />
           </div>
         )}
@@ -1306,7 +1305,7 @@ function OpsPopupCard({
             <div className="text-[11px] text-slate">
               {formatAreaSqKm(analysis.serviceAreaSqm, language)} ·{' '}
               {analysis.populationCovered === null
-                ? `${t.common.pendingShort} (${t.map.opsCard.coveredSuffix})`
+                ? `— ${t.map.opsCard.coveredSuffix}`
                 : `${Math.round(analysis.populationCovered).toLocaleString()} ${t.map.opsCard.coveredSuffix}`}
             </div>
           </div>

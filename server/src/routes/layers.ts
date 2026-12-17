@@ -67,38 +67,16 @@ layersRouter.get('/roads', async (req, res) => {
 const GRID_MIN_ZOOM = 15
 const GRID_LIMIT = 20_000
 
-// Whether a year has adjusted_population at all (2026 has none until its
-// registry figures exist) — checked once per year, it never changes at runtime.
-const gridYearHasValues = new Map<number, boolean>()
-
-async function yearHasAdjustedPopulation(year: number): Promise<boolean> {
-  const cached = gridYearHasValues.get(year)
-  if (cached !== undefined) return cached
-  const rows = await query<{ ok: boolean }>(
-    'grid year check',
-    'select exists (select 1 from spatial.population_grids where year = $1 and adjusted_population is not null) as ok',
-    [year],
-  )
-  const ok = Boolean(rows[0]?.ok)
-  gridYearHasValues.set(year, ok)
-  return ok
-}
-
 /**
  * GET /api/population-grid?year=&bbox=&zoom= (zoom >= 15)
  * WorldPop cells (clipped by sub-district) with adjusted_population for the
- * year. A year without adjusted values returns status "pending" and no cells.
+ * year (MIN_YEAR..MAX_YEAR, 400 otherwise).
  */
 layersRouter.get('/population-grid', async (req, res) => {
   const year = parseInteger(req.query.year, 'year')
   const zoom = parseZoom(req.query.zoom, GRID_MIN_ZOOM)
   const bbox = parseRequiredBbox(req.query.bbox, MAX_SPAN_DEG)
   await resolveYear(year)
-
-  if (!(await yearHasAdjustedPopulation(year))) {
-    res.json({ type: 'FeatureCollection', year, zoom, status: 'pending', truncated: false, features: [] })
-    return
-  }
 
   const rows = await query<{ pop_grid_id: number; adjusted_population: number; geometry: unknown }>(
     'population grid',
@@ -113,7 +91,6 @@ layersRouter.get('/population-grid', async (req, res) => {
     type: 'FeatureCollection',
     year,
     zoom,
-    status: 'ok',
     truncated,
     features: kept.map((r) => ({
       type: 'Feature',

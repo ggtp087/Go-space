@@ -3,6 +3,7 @@ import { BrandLockup } from '../brand/BrandLockup'
 import { LanguageToggle } from '../LanguageToggle'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { districtBoundaries, subDistrictBoundaries } from '../../data/boundaries'
+import { fillYearRange } from '../../data/years'
 
 /**
  * Shell for the signed-out flows (login, register, reset password): a fixed
@@ -12,7 +13,7 @@ import { districtBoundaries, subDistrictBoundaries } from '../../data/boundaries
  * district geometry — actual map boundaries come later once real data exists.
  */
 export function AuthLayout() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { pathname } = useLocation()
   const brandCopy = pathname.startsWith('/register')
     ? t.auth.register
@@ -44,7 +45,7 @@ export function AuthLayout() {
               {coverageBadge}
             </span>
             <span className="rounded-full border border-white/14 bg-white/8 px-3.5 py-1.5 text-[11.5px] font-semibold text-green-100">
-              {t.brand.badgeYears}
+              {fillYearRange(t.brand.badgeYears, language)}
             </span>
           </div>
           <p className="mt-3 text-[11px] text-[#9DBBA9]">{t.common.dataSourceTag}</p>

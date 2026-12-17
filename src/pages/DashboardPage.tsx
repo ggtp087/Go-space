@@ -11,7 +11,6 @@ import { AccessShareScatter } from '../components/dashboard/AccessShareScatter'
 import { CoverageStackedBar, type CoverageMode } from '../components/dashboard/CoverageStackedBar'
 import { DeltaBadge } from '../components/dashboard/DeltaBadge'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
-import { isPendingYear } from '../data/yearStatus'
 import { getEquationInputs, type EquationInputs } from '../data/equationInputs'
 import { DeltaBarChart } from '../components/dashboard/DeltaBarChart'
 import { KPI_ICONS } from '../components/dashboard/kpiIcons'
@@ -173,19 +172,6 @@ function TrendSummaryHeader({
   decimals?: number
 }) {
   const summary = computeTrendSummary(points, selectedYear)
-  // A pending year (2026 before registry data): no value and no change —
-  // say so instead of a dash or a 0.
-  if (summary.currentValue === null && isPendingYear(selectedYear)) {
-    return (
-      <div className="mb-1.5 flex items-start justify-between gap-3">
-        <p className="text-[12.5px] font-semibold text-ink">{heading}</p>
-        <div className="text-right text-[11px] leading-[1.5]">
-          <div className="text-[15px] font-bold text-accent-700">{t.common.pendingShort}</div>
-          <div className="text-slate">{t.common.pendingTitle}</div>
-        </div>
-      </div>
-    )
-  }
   return (
     <div className="mb-1.5 flex items-start justify-between gap-3">
       <p className="text-[12.5px] font-semibold text-ink">{heading}</p>
@@ -672,8 +658,7 @@ export function DashboardPage() {
     },
   ]
 
-  // The trend charts, shared by the normal view and a pending year's view —
-  // the lines simply end at the last year with results.
+  // The trend charts.
   const trendsSection = (
     <>
       <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.trends}</h2>
@@ -742,10 +727,7 @@ export function DashboardPage() {
       </div>
 
       {!focusRow ? (
-        <>
-          <DataStateNotice year={year} className="mb-8" />
-          {isPendingYear(year) && trendsSection}
-        </>
+        <DataStateNotice year={year} className="mb-8" />
       ) : (
         <>
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.overview}</h2>

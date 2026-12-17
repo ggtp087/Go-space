@@ -31,10 +31,14 @@ button; there is no fallback data.
 
 ## Endpoints
 
+Years are limited to `MIN_YEAR`–`MAX_YEAR` (2017–2025, `src/yearRange.ts`). Any
+`year=` outside that range returns 400. Later analysis rows stay in the database
+but are never served. A year inside the range without results is a data error (500).
+
 | Endpoint | Notes |
 |---|---|
 | `GET /api/health` | 200 if the database answers, 503 otherwise |
-| `GET /api/years` | analysis years; `status: "pending"` = no results yet (2026); `latest_year_with_results` |
+| `GET /api/years` | analysis years in the range, ascending; `default_year` (the UI's starting year) |
 | `GET /api/ops-types` | lookup with the front end's type keys |
 | `GET /api/results?year=&level=subdistrict\|district\|bangkok[&district=]` | district/Bangkok = SUM of raw sub-district values, then divided |
 | `GET /api/results/series?area=` | every year for one area (`bangkok`, district or sub-district code) |
@@ -44,7 +48,7 @@ button; there is no fallback data.
 | `GET /api/ops/nearby?area=&year=` | OPS within 400 m of a district/sub-district |
 | `GET /api/search?q=` | parameterized `ILIKE` over Thai/English names, 8 per group |
 | `GET /api/roads?bbox=&zoom=` | zoom ≥ 15; walkable road network (`road_networks`) in the viewport, simplified by zoom, ≤ 25,000 rows (`truncated`) |
-| `GET /api/population-grid?year=&bbox=&zoom=` | zoom ≥ 15; `population_grids.adjusted_population` cells; `status: "pending"` (no cells) for a year without adjusted values (2026), ≤ 20,000 rows |
+| `GET /api/population-grid?year=&bbox=&zoom=` | zoom ≥ 15; `population_grids.adjusted_population` cells, ≤ 20,000 rows |
 | `GET /api/ops-polygons?year=&bbox=&zoom=` | zoom ≥ 15; OPS polygons open in the year, simplified by zoom, ≤ 3,000 rows |
 | `GET /api/departments`, `GET /api/positions` | lookup rows (`app` schema) for the register and account forms |
 

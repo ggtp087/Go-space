@@ -219,9 +219,8 @@ export function TrendChart({
                           />
                         ))}
                     {s.coords.map((c) =>
-                      // A year without a value (e.g. 2026, pending registry
-                      // data) draws nothing — no point, and nothing on the
-                      // axis that could read as a 0.
+                      // A year without a value draws nothing — no point,
+                      // and nothing on the axis that could read as a 0.
                       c.value === null || c.y === null ? null : selectedYears.includes(c.year) ? (
                         <circle key={c.year} cx={c.x} cy={c.y} r={isMultiSeries ? 4 : 4.5} fill="#fff" stroke={pointColor} strokeWidth={2.5}>
                           {!isMultiSeries && (
