@@ -11,10 +11,13 @@ export type CompareItem = { key: string; title: string; subtitle: string; color:
  * The Comparison page's "Key metrics": the Dashboard's eight figures (same
  * order, groups, labels and formatting — data/kpiMetrics.ts) as a grid with
  * the metrics as rows, grouped under the two equation labels, and one column
- * per compared area (or year) in the order they were added. Each value has a
- * thin bar in the area's series color, scaled to the largest value in its
- * row (access % to 100%), so the row reads at a glance. No reference area
- * and no differences: each area's values stand on their own.
+ * per compared area (or year) in the order they were added. No reference
+ * area and no differences: each area's values stand on their own.
+ *
+ * Only the two percentages get a thin bar in the area's series color (share
+ * of OPS scaled to the row's largest value, access % to 100%). Areas, counts
+ * and populations get none: compared areas can be of mixed levels (Bangkok
+ * next to sub-districts), so bars of absolute sizes would mean nothing.
  */
 export function CompareKpiGrid({ items, t, language }: { items: CompareItem[]; t: Strings; language: Language }) {
   const inputs = items.map((item) => (item.row ? getEquationInputs(item.row) : null))
@@ -65,9 +68,13 @@ export function CompareKpiGrid({ items, t, language }: { items: CompareItem[]; t
   )
 }
 
+/** The rows that get bars, and the value their bars are scaled to (null = the row's largest value). */
+const BAR_SCALE: Partial<Record<KpiId, number | null>> = { opsShare: null, accessibility: 100 }
+
 function MetricRow({ id, items, inputs, t, language }: { id: KpiId; items: CompareItem[]; inputs: (EquationInputs | null)[]; t: Strings; language: Language }) {
   const values = inputs.map((input) => (input ? kpiValue(input, id) : null))
-  const rowMax = id === 'accessibility' ? 100 : Math.max(0, ...values.filter((v): v is number => v !== null))
+  const hasBars = id in BAR_SCALE
+  const rowMax = BAR_SCALE[id] ?? Math.max(0, ...values.filter((v): v is number => v !== null))
   const tone = kpiTone(id)
   return (
     <tr className="border-t border-line/60">
@@ -91,12 +98,14 @@ function MetricRow({ id, items, inputs, t, language }: { id: KpiId; items: Compa
             {input && value !== null ? (
               <>
                 <span className="block font-bold text-ink tabular-nums">{formatKpiValue(input, id, language)}</span>
-                <span className="mt-1 block h-1 w-full rounded-full bg-bg" aria-hidden="true">
-                  <span
-                    className="ml-auto block h-1 rounded-full"
-                    style={{ width: `${rowMax > 0 ? Math.max(2, (value / rowMax) * 100) : 0}%`, background: item.color }}
-                  />
-                </span>
+                {hasBars && (
+                  <span className="mt-1 block h-1 w-full rounded-full bg-bg" aria-hidden="true" data-bar>
+                    <span
+                      className="ml-auto block h-1 rounded-full"
+                      style={{ width: `${rowMax > 0 ? Math.max(2, (value / rowMax) * 100) : 0}%`, background: item.color }}
+                    />
+                  </span>
+                )}
               </>
             ) : (
               <span className="text-mist">—</span>

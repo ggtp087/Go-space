@@ -79,3 +79,35 @@ describe('CompareKpiGrid', () => {
     expect(within(accessRow).getAllByRole('cell').map((td) => td.textContent)).toEqual(['31.4%', '—'])
   })
 })
+
+describe('CompareKpiGrid bars', () => {
+  function barsByMetric(container: HTMLElement): Record<string, string[]> {
+    return Object.fromEntries(
+      [...container.querySelectorAll('tr')]
+        .filter((tr) => tr.querySelector('th[scope="row"]'))
+        .map((tr) => [
+          tr.querySelector('th')!.textContent!,
+          [...tr.querySelectorAll<HTMLElement>('[data-bar] > span')].map((bar) => bar.style.width),
+        ]),
+    )
+  }
+
+  it('draws bars only on the two percentage rows', () => {
+    const { container } = render(<CompareKpiGrid items={items(3)} t={en} language="en" />)
+    const bars = barsByMetric(container)
+    for (const metric of ['Total area', 'OPS area', 'Number of OPS', 'Total population', 'Population with access', 'Population without access']) {
+      expect(bars[metric]).toEqual([])
+    }
+    expect(bars['Share of OPS']).toHaveLength(3)
+    expect(bars['Access %']).toHaveLength(3)
+  })
+
+  it('scales share of OPS to the row maximum and access % to 100%', () => {
+    // Shares 0.79 / 1 / 2 → the largest (2%) is full width; access 31.36% of 100%.
+    const { container } = render(<CompareKpiGrid items={items(3)} t={en} language="en" />)
+    const bars = barsByMetric(container)
+    expect(bars['Share of OPS'][2]).toBe('100%')
+    expect(parseFloat(bars['Share of OPS'][1])).toBeCloseTo(50, 5)
+    expect(parseFloat(bars['Access %'][0])).toBeCloseTo(31.36, 1)
+  })
+})
