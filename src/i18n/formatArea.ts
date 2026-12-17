@@ -12,9 +12,9 @@ export function formatAreaSqm(sqm: number, language: Language): string {
   return `${Math.round(sqm).toLocaleString()} ${SQM_UNIT[language]}`
 }
 
-/** An aggregated or derived area (a sub-district/district/city total, or a service area) — km², 2 decimals, thousands-grouped. */
-export function formatAreaSqKm(sqm: number, language: Language): string {
-  return `${sqmToSqKm(sqm).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${SQKM_UNIT[language]}`
+/** An aggregated or derived area (a sub-district/district/city total, or a service area) — km², 2 decimals (or as given), thousands-grouped. */
+export function formatAreaSqKm(sqm: number, language: Language, decimals = 2): string {
+  return `${sqmToSqKm(sqm).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${SQKM_UNIT[language]}`
 }
 
 /**

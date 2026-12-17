@@ -303,6 +303,8 @@ export const en = {
     chartTitleWithYear: '{title} · {year}',
     /** A sub-district's level under its name in the key-metrics header: "Sub-district · Sathon". */
     levelWithParent: '{level} · {parent}',
+    /** Bangkok's level under its name in the key-metrics header (instead of repeating "Bangkok"). */
+    levelWholeCity: 'Whole city',
     metricAccessibility: 'Accessibility (400 m)',
     metricOpsShare: 'Open Public Space Share',
     populationNote: 'Population counts depend on area size, so compare areas of the same level.',
@@ -880,6 +882,7 @@ export const th: DeepPartial<Strings> = {
     chartTitle: 'ตัวชี้วัดหลัก เทียบกัน',
     chartTitleWithYear: '{title} · พ.ศ. {year}',
     levelWithParent: '{level} · {parent}',
+    levelWholeCity: 'ทั้งเมือง',
     metricAccessibility: 'การเข้าถึง (400 เมตร)',
     metricOpsShare: 'สัดส่วนพื้นที่เปิดโล่งสาธารณะ',
     populationNote: 'จำนวนประชากรขึ้นกับขนาดพื้นที่ ใช้เทียบพื้นที่ระดับเดียวกัน',

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, within } from '@testing-library/react'
-import { AREA_COLUMN_PX, CompareKpiGrid, LABEL_COLUMN_PX, type CompareItem } from './CompareKpiGrid'
+import { AREA_COLUMN_MAX_PX, AREA_COLUMN_MIN_PX, CompareKpiGrid, LABEL_COLUMN_PX, type CompareItem } from './CompareKpiGrid'
 import { en } from '../../i18n/strings'
 import type { AreaRow } from '../../data/results'
 
@@ -29,7 +29,7 @@ function items(n: number): CompareItem[] {
   return Array.from({ length: n }, (_, i) => ({
     key: `a${i}`,
     title: i === 0 ? 'Bangkok' : `Area ${i}`,
-    levelText: i === 0 ? 'Bangkok' : `Sub-district · District ${i}`,
+    levelText: i === 0 ? 'Whole city' : `Sub-district · District ${i}`,
     color: colors[i],
     row: i === 0 ? row('bangkok') : row(`a${i}`, { total_area_sqm: 5_000_000 * i, ops_area_sqm: 50_000 * i, share_ops_pct: 1 * i, ops_count: { public_park: i, park_15min: 0, sports_ground: 0, open_space: 0 } }),
   }))
@@ -67,30 +67,35 @@ describe('CompareKpiGrid', () => {
   it('shows each area with its level under the name, in the order added, and no year by default', () => {
     const { container } = render(<CompareKpiGrid items={items(3)} t={en} language="en" />)
     const headers = [...container.querySelectorAll('th[scope="col"]')].slice(1).map((th) => th.textContent)
-    expect(headers).toEqual(['BangkokBangkok', 'Area 1Sub-district · District 1', 'Area 2Sub-district · District 2'])
+    expect(headers).toEqual(['BangkokWhole city', 'Area 1Sub-district · District 1', 'Area 2Sub-district · District 2'])
   })
 
   it('shows the year under each area when given (compare years)', () => {
     const list = items(2).map((item, i) => ({ ...item, yearText: String(2018 + i * 7) }))
     const { container } = render(<CompareKpiGrid items={list} t={en} language="en" />)
     const headers = [...container.querySelectorAll('th[scope="col"]')].slice(1).map((th) => th.textContent)
-    expect(headers).toEqual(['BangkokBangkok2018', 'Area 1Sub-district · District 12025'])
+    expect(headers).toEqual(['BangkokWhole city2018', 'Area 1Sub-district · District 12025'])
   })
 
-  it('uses a fixed label column and fixed area columns, so the table is only as wide as it needs', () => {
+  it('fills the card: a 220 px label column, area columns sharing the rest within 140–260 px, centered at the max', () => {
     const { container } = render(<CompareKpiGrid items={items(5)} t={en} language="en" />)
-    const table = container.querySelector('table')!
-    expect(table.style.width).toBe(`${LABEL_COLUMN_PX + 5 * AREA_COLUMN_PX}px`)
+    const block = container.querySelector<HTMLElement>('[data-grid-block]')!
+    expect(block.className).toContain('mx-auto')
+    expect(block.style.minWidth).toBe(`${LABEL_COLUMN_PX + 5 * AREA_COLUMN_MIN_PX}px`)
+    expect(block.style.maxWidth).toBe(`${LABEL_COLUMN_PX + 5 * AREA_COLUMN_MAX_PX}px`)
+    expect(container.querySelector('table')!.className).toContain('w-full')
     const cols = [...container.querySelectorAll('col')].map((col) => col.style.width)
-    expect(cols).toEqual([`${LABEL_COLUMN_PX}px`, ...Array(5).fill(`${AREA_COLUMN_PX}px`)])
-    expect(LABEL_COLUMN_PX + 5 * AREA_COLUMN_PX).toBeLessThanOrEqual(1200)
+    expect(cols).toEqual([`${LABEL_COLUMN_PX}px`, '', '', '', '', ''])
+    expect([LABEL_COLUMN_PX, AREA_COLUMN_MIN_PX, AREA_COLUMN_MAX_PX]).toEqual([220, 140, 260])
+    // 5 areas fit without horizontal scroll in the 1280 px layout's card.
+    expect(LABEL_COLUMN_PX + 5 * AREA_COLUMN_MIN_PX).toBeLessThanOrEqual(920)
   })
 
   it('shows the Dashboard values for Bangkok', () => {
     const { container } = render(<CompareKpiGrid items={items(5)} t={en} language="en" />)
     expect(metricRows(container).map((tr) => tr.querySelectorAll('td')[0].textContent)).toEqual([
       '1,571.95 km²',
-      '12.45 km²',
+      '12.448 km²',
       '0.79%',
       '1,435',
       '5,319,580',
@@ -100,9 +105,18 @@ describe('CompareKpiGrid', () => {
     ])
   })
 
-  it('formats each area with the same rules (m² below 0.01 km²)', () => {
-    const { container } = render(<CompareKpiGrid items={items(2)} t={en} language="en" />)
-    expect(within(rowOf(container, 'OPS area')).getAllByRole('cell').map((td) => td.textContent)).toEqual(['12.45 km²', '0.05 km²'])
+  it('shows OPS area in km² with 3 decimals for every area (no m², small areas not rounded to 0.01)', () => {
+    const list = items(3)
+    list[2] = { ...list[2], row: row('tiny', { ops_area_sqm: 13_000 }) }
+    const { container } = render(<CompareKpiGrid items={list} t={en} language="en" />)
+    expect(within(rowOf(container, 'OPS area')).getAllByRole('cell').map((td) => td.textContent)).toEqual(['12.448 km²', '0.050 km²', '0.013 km²'])
+    // Total area stays at 2 decimals.
+    expect(within(rowOf(container, 'Total area')).getAllByRole('cell').map((td) => td.textContent)).toEqual(['1,571.95 km²', '5.00 km²', '1,571.95 km²'])
+  })
+
+  it('uses the Thai unit for OPS area in Thai', () => {
+    const { container } = render(<CompareKpiGrid items={items(2)} t={en} language="th" />)
+    expect(within(rowOf(container, 'OPS area')).getAllByRole('cell').map((td) => td.textContent)).toEqual(['12.448 ตร.กม.', '0.050 ตร.กม.'])
   })
 
   it('shows a dash for an area without a result', () => {
@@ -133,18 +147,15 @@ describe('CompareKpiGrid emphasis and bars', () => {
     }
   })
 
-  it('draws bars only on the two result rows, with no tracks elsewhere', () => {
+  it('draws a bar only on Access % (none on Share of OPS or any other row)', () => {
     const { container } = render(<CompareKpiGrid items={items(3)} t={en} language="en" />)
-    for (const metric of OTHERS) expect(rowOf(container, metric).querySelectorAll('[data-bar]')).toHaveLength(0)
-    for (const metric of RESULTS) expect(rowOf(container, metric).querySelectorAll('[data-bar]')).toHaveLength(3)
+    for (const metric of [...OTHERS, 'Share of OPS']) expect(rowOf(container, metric).querySelectorAll('[data-bar]')).toHaveLength(0)
+    expect(rowOf(container, 'Access %').querySelectorAll('[data-bar]')).toHaveLength(3)
   })
 
-  it('scales share of OPS to the row maximum and access % to 100%', () => {
-    // Shares 0.79 / 1 / 2 → the largest (2%) is full width; access 31.36% of 100%.
+  it('scales access % to a fixed 0–100%', () => {
     const { container } = render(<CompareKpiGrid items={items(3)} t={en} language="en" />)
-    const widths = (metric: string) => [...rowOf(container, metric).querySelectorAll<HTMLElement>('[data-bar] > span')].map((bar) => bar.style.width)
-    expect(widths('Share of OPS')[2]).toBe('100%')
-    expect(parseFloat(widths('Share of OPS')[1])).toBeCloseTo(50, 5)
-    expect(parseFloat(widths('Access %')[0])).toBeCloseTo(31.36, 1)
+    const widths = [...rowOf(container, 'Access %').querySelectorAll<HTMLElement>('[data-bar] > span')].map((bar) => parseFloat(bar.style.width))
+    expect(widths[0]).toBeCloseTo(31.36, 1)
   })
 })

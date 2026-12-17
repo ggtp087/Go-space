@@ -58,7 +58,7 @@ function levelBadgeText(area: ComparisonArea, t: Strings): string {
 
 /** An area's level for the key-metrics header: "Bangkok", "District", or "Sub-district · <district>". */
 function areaLevelText(id: string, t: Strings, language: Language): string {
-  if (id === BANGKOK_AREA_ID) return t.adminLevel.bangkok
+  if (id === BANGKOK_AREA_ID) return t.compare.levelWholeCity
   const meta = getAreaMeta(id, language)
   if (meta?.level === 'sub-district') {
     return t.compare.levelWithParent.replace('{level}', t.adminLevel.subDistrict).replace('{parent}', meta.parentName ?? '')
@@ -325,6 +325,7 @@ export function ComparePage() {
         className="mt-8"
         title={keyMetricsTitle}
         note={t.common.dataSourceTag}
+        notePlacement="below"
         info={<WidgetInfo id="compareKeyMetrics" name={t.compare.chartTitle} />}
       >
         {comparisonItems.every((item) => !item.row) ? (
