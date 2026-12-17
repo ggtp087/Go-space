@@ -24,6 +24,7 @@ import { formatPct, formatPctNumber, PCT_DECIMALS } from '../lib/format'
 import { fillYearRange, type Year } from '../data/years'
 import { comparisonPalette } from '../config/mapStyle'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
+import { WidgetInfo } from '../components/ui/WidgetInfo'
 
 type Mode = 'districts' | 'years'
 type TrendValueMode = 'actual' | 'change'
@@ -298,6 +299,7 @@ export function ComparePage() {
         className="mt-8"
         title={t.compare.chartTitle}
         note={t.common.dataSourceTag}
+        info={<WidgetInfo id="compareKeyMetrics" name={t.compare.chartTitle} />}
         actions={
           <div className="flex gap-4">
             {comparisonItems.map((item) => (
@@ -320,6 +322,7 @@ export function ComparePage() {
         className="mt-6"
         title={fillYearRange(t.compare.lineChartTitle, language)}
         note={t.common.dataSourceTag}
+        info={<WidgetInfo id="compareTrend" name={fillYearRange(t.compare.lineChartTitle, language)} />}
         actions={
           mode === 'districts' ? (
             <SegmentedControl
@@ -378,7 +381,7 @@ export function ComparePage() {
       </Card>
 
       {mode === 'districts' && (
-        <Card className="mt-6" title={t.compare.mapCardTitle} note={t.common.dataSourceTag}>
+        <Card className="mt-6" title={t.compare.mapCardTitle} note={t.common.dataSourceTag} info={<WidgetInfo id="compareMap" name={t.compare.mapCardTitle} />}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
             <div className="w-full lg:w-[60%]">
               <AccessibilityChoropleth

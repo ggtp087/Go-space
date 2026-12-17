@@ -56,6 +56,14 @@ function resolveStrings(language: Language): Strings {
       rankingTitle: { ...en.dashboard.rankingTitle, ...th.dashboard?.rankingTitle },
     },
     compare: { ...en.compare, ...th.compare },
+    info: {
+      ...en.info,
+      ...th.info,
+      // Per widget, so a widget missing a Thai line falls back to English for that line only.
+      widgets: Object.fromEntries(
+        Object.entries(en.info.widgets).map(([id, content]) => [id, { ...content, ...th.info?.widgets?.[id as keyof Strings['info']['widgets']] }]),
+      ) as Strings['info']['widgets'],
+    },
     auth: {
       login: { ...en.auth.login, ...th.auth?.login },
       register: { ...en.auth.register, ...th.auth?.register },

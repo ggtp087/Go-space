@@ -11,6 +11,7 @@ import { AccessShareScatter } from '../components/dashboard/AccessShareScatter'
 import { CoverageStackedBar, type CoverageMode } from '../components/dashboard/CoverageStackedBar'
 import { DeltaBadge } from '../components/dashboard/DeltaBadge'
 import { DataStateNotice } from '../components/ui/DataStateNotice'
+import { WidgetInfo, type WidgetInfoId } from '../components/ui/WidgetInfo'
 import { getEquationInputs, type EquationInputs } from '../data/equationInputs'
 import { DeltaBarChart } from '../components/dashboard/DeltaBarChart'
 import { KPI_ICONS } from '../components/dashboard/kpiIcons'
@@ -32,6 +33,18 @@ import type { Year } from '../data/years'
 import { BANGKOK_AREA_ID, getAllSubDistrictOptions, getAreaMeta, getAreaRow, getChildAreaRows, getDistrictOptions, getMetricSeries, totalOpsCount, type AreaRow } from '../data/results'
 
 type KpiId = 'totalPopulation' | 'covered' | 'notCovered' | 'accessibility' | 'totalArea' | 'opsArea' | 'opsShare' | 'spaces'
+
+/** Each tile's ⓘ text (strings.ts info.widgets). */
+const KPI_INFO: Record<KpiId, WidgetInfoId> = {
+  totalArea: 'totalArea',
+  opsArea: 'opsArea',
+  opsShare: 'opsShare',
+  spaces: 'opsCount',
+  totalPopulation: 'totalPopulation',
+  covered: 'withAccess',
+  notCovered: 'withoutAccess',
+  accessibility: 'accessPct',
+}
 
 type KpiCardConfig = {
   id: KpiId
@@ -663,7 +676,12 @@ export function DashboardPage() {
     <>
       <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.trends}</h2>
       <div className="mb-10 grid gap-6 sm:grid-cols-2">
-        <Card title={t.dashboard.charts.accessibilityTrendTitle} subtitle={t.dashboard.charts.accessibilityTrendSubtitle} note={t.common.dataSourceTag}>
+        <Card
+          title={t.dashboard.charts.accessibilityTrendTitle}
+          subtitle={t.dashboard.charts.accessibilityTrendSubtitle}
+          note={t.common.dataSourceTag}
+          info={<WidgetInfo id="accessTrend" name={t.dashboard.charts.accessibilityTrendTitle} />}
+        >
           <TrendSummaryHeader heading={t.compare.metricAccessibility} points={trendAccessSeries} selectedYear={year} t={t} language={language} />
           <TrendChart
             points={trendAccessSeries}
@@ -678,11 +696,19 @@ export function DashboardPage() {
             directionNote={t.dashboard.trend.directionNote}
             decimals={PCT_DECIMALS.access_pct}
           />
-          <p className="mb-1 mt-5 text-[12.5px] font-semibold text-ink">{t.dashboard.charts.accessibilityChangePerYearTitle}</p>
+          <div className="mb-1 mt-5 flex items-center gap-1.5">
+            <p className="text-[12.5px] font-semibold text-ink">{t.dashboard.charts.accessibilityChangePerYearTitle}</p>
+            <WidgetInfo id="accessChangeBars" name={t.dashboard.charts.accessibilityChangePerYearTitle} />
+          </div>
           <p className="mb-2 text-[11px] text-slate">{t.dashboard.charts.accessibilityChangePerYearSubtitle}</p>
           <DeltaBarChart points={trendAccessSeries} language={language} />
         </Card>
-        <Card title={t.dashboard.charts.opsShareTrendTitle} subtitle={t.dashboard.charts.opsShareTrendSubtitle} note={t.common.dataSourceTag}>
+        <Card
+          title={t.dashboard.charts.opsShareTrendTitle}
+          subtitle={t.dashboard.charts.opsShareTrendSubtitle}
+          note={t.common.dataSourceTag}
+          info={<WidgetInfo id="shareTrend" name={t.dashboard.charts.opsShareTrendTitle} />}
+        >
           <TrendSummaryHeader heading={t.map.openSpaceShareLabel} points={trendShareSeries} selectedYear={year} t={t} language={language} decimals={PCT_DECIMALS.share_ops_pct} />
           <TrendChart
             points={trendShareSeries}
@@ -698,7 +724,10 @@ export function DashboardPage() {
             directionNote={t.dashboard.trend.directionNote}
             decimals={PCT_DECIMALS.share_ops_pct}
           />
-          <p className="mb-1 mt-5 text-[12.5px] font-semibold text-ink">{t.dashboard.charts.opsShareChangePerYearTitle}</p>
+          <div className="mb-1 mt-5 flex items-center gap-1.5">
+            <p className="text-[12.5px] font-semibold text-ink">{t.dashboard.charts.opsShareChangePerYearTitle}</p>
+            <WidgetInfo id="shareChangeBars" name={t.dashboard.charts.opsShareChangePerYearTitle} />
+          </div>
           <p className="mb-2 text-[11px] text-slate">{t.dashboard.charts.opsShareChangePerYearSubtitle}</p>
           <DeltaBarChart points={trendShareSeries} language={language} decimals={PCT_DECIMALS.share_ops_pct} />
         </Card>
@@ -747,6 +776,7 @@ export function DashboardPage() {
                       tone={kpi.tone}
                       tag={kpi.tag}
                       footer={kpiFooter(kpi.id)}
+                      info={<WidgetInfo id={KPI_INFO[kpi.id]} name={kpi.heading} />}
                     />
                   ))}
                 </div>
@@ -797,7 +827,13 @@ export function DashboardPage() {
             <p className="mb-10 rounded-lg border border-dashed border-line-2 p-4 text-center text-[13px] text-slate">{noMatchesMessage}</p>
           ) : (
             <div className="mb-10 grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-5">
-              <Card className="xl:col-span-3" title={byDistrictTitle} subtitle={byDistrictSubtitle} note={t.common.dataSourceTag}>
+              <Card
+                className="xl:col-span-3"
+                title={byDistrictTitle}
+                subtitle={byDistrictSubtitle}
+                note={t.common.dataSourceTag}
+                info={<WidgetInfo id="choropleth" name={byDistrictTitle} />}
+              >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
                   <AccessibilityChoropleth
                     districtId={districtId}
@@ -876,7 +912,7 @@ export function DashboardPage() {
                 </div>
               </Card>
 
-              <Card className="xl:col-span-2" title={rankingTitle} note={t.common.dataSourceTag}>
+              <Card className="xl:col-span-2" title={rankingTitle} note={t.common.dataSourceTag} info={<WidgetInfo id="ranking" name={rankingTitle} />}>
                 <RankingBarChart
                   rows={limitedRows.map((row) => ({ id: row.id, name: row.name, value: metricValue(row, metric) }))}
                   selectedId={selectedId}
@@ -894,6 +930,7 @@ export function DashboardPage() {
                 title={t.dashboard.charts.coverageTitle}
                 subtitle={t.dashboard.charts.coverageSubtitle}
                 note={t.common.dataSourceTag}
+                info={<WidgetInfo id="coverage" name={t.dashboard.charts.coverageTitle} />}
                 actions={
                   <SegmentedControl
                     value={coverageMode}
@@ -919,7 +956,13 @@ export function DashboardPage() {
           )}
 
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.relationships}</h2>
-          <Card className="mb-10" title={t.dashboard.charts.scatterTitle} subtitle={t.dashboard.charts.scatterSubtitle} note={t.common.dataSourceTag}>
+          <Card
+            className="mb-10"
+            title={t.dashboard.charts.scatterTitle}
+            subtitle={t.dashboard.charts.scatterSubtitle}
+            note={t.common.dataSourceTag}
+            info={<WidgetInfo id="scatter" name={t.dashboard.charts.scatterTitle} />}
+          >
             <AccessShareScatter
               rows={scopedRows}
               highlightIds={shownIds}
@@ -938,7 +981,7 @@ export function DashboardPage() {
           </Card>
 
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.dataTable}</h2>
-          <Card title={tableTitle} subtitle={t.dashboard.tableCardSubtitle} note={t.common.dataSourceTag}>
+          <Card title={tableTitle} subtitle={t.dashboard.tableCardSubtitle} note={t.common.dataSourceTag} info={<WidgetInfo id="dataTable" name={tableTitle} />}>
             {!hasSearchResults ? (
               <p className="p-4 text-center text-[13px] text-slate">{noMatchesMessage}</p>
             ) : (

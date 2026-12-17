@@ -312,6 +312,103 @@ export const en = {
     trendModeChange: 'Change since {from}',
     mapCardTitle: 'Selected areas',
   },
+  /** The ⓘ "What is this for?" tooltips: the question each widget answers and the decision it supports. */
+  info: {
+    buttonLabel: 'What is this for? {name}',
+    answersLabel: 'Answers:',
+    decidesLabel: 'Helps decide:',
+    widgets: {
+      totalArea: {
+        answers: 'How large is the area being measured?',
+        decides: 'Which areas are similar enough in size to compare fairly',
+        equation: 'Eq. 2.1 (share of OPS): the total area is what the OPS area is divided by.',
+      },
+      opsArea: {
+        answers: 'How much land is open public space?',
+        decides: 'How much open space land there is to build on before planning more',
+        equation: 'Eq. 2.1 (share of OPS): the OPS area is divided by the total area.',
+      },
+      opsShare: {
+        answers: 'What share of the land is open public space?',
+        decides: 'Whether this area needs more open space land than the rest of Bangkok',
+        equation: 'Eq. 2.1, share of OPS: the OPS area divided by the total area, as a percentage (SDG 11.7.1).',
+      },
+      opsCount: {
+        answers: 'How many open public spaces have opened by this year?',
+        decides: 'Whether the gap is too few spaces or spaces that are too small',
+        equation: 'Context for Eq. 2.1: the spaces whose areas add up to the OPS area.',
+      },
+      totalPopulation: {
+        answers: 'How many people live here?',
+        decides: 'How many people a new open public space here could serve',
+        equation: 'Eq. 2.4 (access %): the total population is what the population with access is divided by.',
+      },
+      withAccess: {
+        answers: 'How many people live within a 400 m walk of an open public space?',
+        decides: 'Which areas are already well served and can wait',
+        equation: 'Eq. 2.4 (access %): the population with access is divided by the total population.',
+      },
+      withoutAccess: {
+        answers: 'How many people have no open public space within a 400 m walk?',
+        decides: 'Where a new open public space would reach the most people',
+        equation: 'Eq. 2.4: the total population minus the population with access.',
+      },
+      accessPct: {
+        answers: 'What share of residents can walk to an open public space within 400 m?',
+        decides: 'Whether this area is on track for SDG 11.7.1 and how urgently it needs action',
+        equation: 'Eq. 2.4, access %: the population with access divided by the total population, as a percentage (SDG 11.7.1).',
+      },
+      accessTrend: {
+        answers: 'Is access getting better or worse over the years?',
+        decides: 'Whether past projects worked or the area needs new action',
+      },
+      shareTrend: {
+        answers: 'Is the share of land used for open space growing?',
+        decides: 'Whether land for open space is keeping up with the plan',
+      },
+      accessChangeBars: {
+        answers: 'In which years did access change the most?',
+        decides: "Which years' projects to study as examples",
+      },
+      shareChangeBars: {
+        answers: 'In which years did the share of open space change the most?',
+        decides: 'Which years added the most open space land, to learn from them',
+      },
+      choropleth: {
+        answers: 'Where are the areas with low and high access?',
+        decides: 'Which parts of the city to look at first',
+      },
+      ranking: {
+        answers: 'Which areas rank highest and lowest on the chosen measure?',
+        decides: 'Which areas to put first on the priority list',
+      },
+      coverage: {
+        answers: 'How many residents in each area are served and not served?',
+        decides: 'Where unserved residents are concentrated, to size new projects',
+      },
+      scatter: {
+        answers: 'Does more open space land mean better access?',
+        decides: 'Whether to add land, or entrances and walking routes to existing spaces',
+      },
+      dataTable: {
+        answers: 'What are the exact numbers for each area?',
+        decides: 'Which figures to quote in reports and budget requests',
+      },
+      compareKeyMetrics: {
+        answers: 'How do these areas compare on the same eight measures?',
+        decides: 'Which of the compared areas needs attention first',
+      },
+      compareTrend: {
+        answers: 'Are these areas improving at the same pace?',
+        decides: 'Which area is falling behind and needs new action',
+      },
+      compareMap: {
+        answers: 'Where are the compared areas, and how good is their access?',
+        decides: 'Whether neighbouring areas could share a new open public space',
+      },
+    },
+  },
+
   auth: {
     login: {
       brandTitle: "Measuring access to open public space across Bangkok's districts and sub-districts.",
@@ -765,6 +862,102 @@ export const th: DeepPartial<Strings> = {
     trendModeChange: 'การเปลี่ยนแปลงตั้งแต่ปี {from}',
     mapCardTitle: 'พื้นที่ที่เลือก',
   },
+  info: {
+    buttonLabel: 'ใช้ทำอะไร? {name}',
+    answersLabel: 'ตอบคำถาม:',
+    decidesLabel: 'ช่วยตัดสินใจ:',
+    widgets: {
+      totalArea: {
+        answers: 'พื้นที่ที่วัดมีขนาดเท่าใด',
+        decides: 'พื้นที่ใดมีขนาดใกล้เคียงกันพอจะเทียบกันได้อย่างเป็นธรรม',
+        equation: 'สมการ 2.1 (สัดส่วน OPS): พื้นที่ทั้งหมดคือตัวที่นำไปหารพื้นที่ OPS',
+      },
+      opsArea: {
+        answers: 'มีที่ดินที่เป็นพื้นที่ว่างสาธารณะรวมเท่าใด',
+        decides: 'มีพื้นที่ว่างอยู่แล้วเท่าใด ก่อนวางแผนเพิ่ม',
+        equation: 'สมการ 2.1 (สัดส่วน OPS): นำพื้นที่ OPS ไปหารด้วยพื้นที่ทั้งหมด',
+      },
+      opsShare: {
+        answers: 'พื้นที่ว่างสาธารณะคิดเป็นสัดส่วนเท่าใดของพื้นที่ทั้งหมด',
+        decides: 'พื้นที่นี้ต้องการที่ดินสำหรับพื้นที่ว่างมากกว่าส่วนอื่นของกรุงเทพฯ หรือไม่',
+        equation: 'สมการ 2.1 สัดส่วน OPS: พื้นที่ OPS หารด้วยพื้นที่ทั้งหมด คิดเป็นร้อยละ (SDG 11.7.1)',
+      },
+      opsCount: {
+        answers: 'จนถึงปีนี้มีพื้นที่ว่างสาธารณะเปิดใช้แล้วกี่แห่ง',
+        decides: 'ปัญหาอยู่ที่มีจำนวนแห่งน้อยไป หรือแต่ละแห่งเล็กเกินไป',
+        equation: 'ประกอบสมการ 2.1: พื้นที่ว่างที่พื้นที่รวมกันเป็นพื้นที่ OPS',
+      },
+      totalPopulation: {
+        answers: 'มีประชากรอาศัยอยู่ที่นี่กี่คน',
+        decides: 'พื้นที่ว่างสาธารณะแห่งใหม่ที่นี่จะให้บริการคนได้มากเพียงใด',
+        equation: 'สมการ 2.4 (ร้อยละการเข้าถึง): ประชากรทั้งหมดคือตัวที่นำไปหารประชากรที่เข้าถึงได้',
+      },
+      withAccess: {
+        answers: 'มีคนกี่คนที่อยู่ในระยะเดิน 400 ม. จากพื้นที่ว่างสาธารณะ',
+        decides: 'พื้นที่ใดได้รับบริการดีแล้ว และรอไปก่อนได้',
+        equation: 'สมการ 2.4 (ร้อยละการเข้าถึง): นำประชากรที่เข้าถึงได้ไปหารด้วยประชากรทั้งหมด',
+      },
+      withoutAccess: {
+        answers: 'มีคนกี่คนที่ไม่มีพื้นที่ว่างสาธารณะในระยะเดิน 400 ม.',
+        decides: 'พื้นที่ว่างสาธารณะแห่งใหม่ควรอยู่ที่ใดจึงเข้าถึงคนได้มากที่สุด',
+        equation: 'สมการ 2.4: ประชากรทั้งหมดลบด้วยประชากรที่เข้าถึงได้',
+      },
+      accessPct: {
+        answers: 'ประชากรร้อยละเท่าใดเดินถึงพื้นที่ว่างสาธารณะได้ภายใน 400 ม.',
+        decides: 'พื้นที่นี้ใกล้เป้าหมาย SDG 11.7.1 แค่ไหน และต้องเร่งดำเนินการเพียงใด',
+        equation: 'สมการ 2.4 ร้อยละการเข้าถึง: ประชากรที่เข้าถึงได้หารด้วยประชากรทั้งหมด คิดเป็นร้อยละ (SDG 11.7.1)',
+      },
+      accessTrend: {
+        answers: 'การเข้าถึงดีขึ้นหรือแย่ลงในแต่ละปี',
+        decides: 'โครงการที่ผ่านมาได้ผลหรือไม่ หรือพื้นที่นี้ต้องมีมาตรการใหม่',
+      },
+      shareTrend: {
+        answers: 'สัดส่วนที่ดินที่เป็นพื้นที่ว่างสาธารณะเพิ่มขึ้นหรือไม่',
+        decides: 'การจัดหาที่ดินสำหรับพื้นที่ว่างเป็นไปตามแผนหรือไม่',
+      },
+      accessChangeBars: {
+        answers: 'ปีใดที่การเข้าถึงเปลี่ยนแปลงมากที่สุด',
+        decides: 'ควรศึกษาโครงการของปีใดเป็นตัวอย่าง',
+      },
+      shareChangeBars: {
+        answers: 'ปีใดที่สัดส่วนพื้นที่ว่างเปลี่ยนแปลงมากที่สุด',
+        decides: 'ปีใดเพิ่มที่ดินสำหรับพื้นที่ว่างได้มาก เพื่อนำมาเป็นบทเรียน',
+      },
+      choropleth: {
+        answers: 'พื้นที่ใดเข้าถึงได้น้อย และพื้นที่ใดเข้าถึงได้มาก',
+        decides: 'ควรเริ่มพิจารณาส่วนใดของเมืองก่อน',
+      },
+      ranking: {
+        answers: 'พื้นที่ใดอยู่อันดับสูงสุดและต่ำสุดตามตัวชี้วัดที่เลือก',
+        decides: 'ควรจัดพื้นที่ใดไว้ลำดับต้นของแผน',
+      },
+      coverage: {
+        answers: 'แต่ละพื้นที่มีคนที่เข้าถึงได้และเข้าถึงไม่ได้เท่าใด',
+        decides: 'คนที่ยังเข้าถึงไม่ได้อยู่หนาแน่นที่ใด เพื่อกำหนดขนาดโครงการใหม่',
+      },
+      scatter: {
+        answers: 'มีพื้นที่ว่างมากขึ้นแล้วเข้าถึงได้ดีขึ้นหรือไม่',
+        decides: 'ควรเพิ่มที่ดิน หรือเพิ่มทางเข้าและทางเดินสู่พื้นที่ที่มีอยู่',
+      },
+      dataTable: {
+        answers: 'ตัวเลขที่แน่นอนของแต่ละพื้นที่เป็นเท่าใด',
+        decides: 'ตัวเลขใดใช้อ้างอิงในรายงานและคำของบประมาณ',
+      },
+      compareKeyMetrics: {
+        answers: 'พื้นที่เหล่านี้ต่างกันอย่างไรในตัวชี้วัดทั้งแปดตัว',
+        decides: 'พื้นที่ใดในกลุ่มที่เทียบควรได้รับความสำคัญก่อน',
+      },
+      compareTrend: {
+        answers: 'พื้นที่เหล่านี้พัฒนาไปในอัตราเดียวกันหรือไม่',
+        decides: 'พื้นที่ใดตามหลัง และต้องมีมาตรการใหม่',
+      },
+      compareMap: {
+        answers: 'พื้นที่ที่เทียบอยู่ที่ใด และเข้าถึงได้ดีเพียงใด',
+        decides: 'พื้นที่ที่อยู่ติดกันใช้พื้นที่ว่างสาธารณะแห่งใหม่ร่วมกันได้หรือไม่',
+      },
+    },
+  },
+
   auth: {
     login: {
       brandTitle: 'วัดการเข้าถึงพื้นที่เปิดโล่งสาธารณะ ทุกเขต ทุกแขวงในกรุงเทพมหานคร',

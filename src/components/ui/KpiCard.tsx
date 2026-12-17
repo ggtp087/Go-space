@@ -11,9 +11,14 @@ type KpiCardProps = {
   tag?: string
   /** Delta-vs-previous-year row, shown below a divider — e.g. a colored arrow + sentence. */
   footer?: ReactNode
+  /** The ⓘ "What is this for?" button, shown right after the heading. */
+  info?: ReactNode
 }
 
-export function KpiCard({ icon, heading, value, description, tone = 'green', tag, footer }: KpiCardProps) {
+export function KpiCard({ icon, heading, value, description, tone = 'green', tag, footer, info }: KpiCardProps) {
+  const lastSpace = heading.lastIndexOf(' ')
+  const headingStart = heading.slice(0, lastSpace + 1)
+  const headingLastWord = heading.slice(lastSpace + 1)
   return (
     <div className="rounded-[14px] border border-line bg-card p-[18px]">
       <div className="flex items-start gap-2.5">
@@ -29,7 +34,23 @@ export function KpiCard({ icon, heading, value, description, tone = 'green', tag
             start at the same y in every card, whether or not this one's
             heading wraps or carries a tag. */}
         <div className="min-w-0 flex-1">
-          <h3 className="flex min-h-[40px] items-center text-[16px] font-semibold leading-tight text-ink">{heading}</h3>
+          {/* The ⓘ is glued to the heading's last word, so it never wraps onto a line of its own. */}
+          <div className="flex min-h-[40px] items-center">
+            {/* aria-label keeps the heading's name to the heading text, not the ⓘ button's label. */}
+            <h3 className="text-[16px] font-semibold leading-tight text-ink" aria-label={info ? heading : undefined}>
+              {info ? (
+                <>
+                  {headingStart}
+                  <span className="whitespace-nowrap">
+                    {headingLastWord}
+                    <span className="ml-1.5 inline-flex align-[-3px]">{info}</span>
+                  </span>
+                </>
+              ) : (
+                heading
+              )}
+            </h3>
+          </div>
           <div className="mt-1 h-[18px]">
             {tag && <span className="inline-flex rounded-full bg-green-50 px-2 py-0.5 text-[9.5px] font-bold text-green-700">{tag}</span>}
           </div>
