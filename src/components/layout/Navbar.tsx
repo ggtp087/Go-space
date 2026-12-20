@@ -13,7 +13,7 @@ import { formatDisplayName } from '../../i18n/personName'
 import { UserAvatar } from '../ui/UserAvatar'
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex items-center rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+  `inline-flex items-center whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
     isActive ? 'bg-white/14 text-white font-semibold' : 'text-[#CFE3D6] hover:bg-white/8 hover:text-white'
   }`
 
@@ -28,13 +28,16 @@ export function Navbar({ user }: NavbarProps) {
     { to: '/map', label: t.nav.map },
     { to: '/dashboard', label: t.nav.dashboard },
     { to: '/comparison', label: t.nav.compare },
+    { to: '/dss', label: t.nav.dss },
+    { to: '/reports', label: t.nav.reports },
   ]
 
   return (
-    <header className="flex h-16 flex-none items-center gap-7 border-b border-green-900 bg-green-800 px-5">
-      <BrandLockup />
+    <header className="flex h-16 flex-none items-center gap-5 border-b border-green-900 bg-green-800 px-5">
+      <BrandLockup className="flex-none" />
 
-      <nav className="flex items-center gap-1">
+      {/* Brand, nav and the right-hand controls keep their size; only the search box shrinks (down to its minimum). */}
+      <nav className="flex flex-none items-center gap-1">
         {navLinks.map((link) => (
           <NavLink key={link.to} to={link.to} className={navLinkClass}>
             {link.label}
@@ -115,7 +118,7 @@ function SearchBox() {
   }
 
   return (
-    <div ref={containerRef} className="relative max-w-[420px] flex-1">
+    <div ref={containerRef} className="relative min-w-[140px] max-w-[420px] flex-1">
       <svg
         className="pointer-events-none absolute left-2.5 top-2.5 text-[#A9C4B4]"
         width="15"

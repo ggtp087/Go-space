@@ -15,6 +15,8 @@ export const en = {
     map: 'Map',
     dashboard: 'Dashboard',
     compare: 'Comparison',
+    dss: 'Decision Support',
+    reports: 'Reports',
   },
   search: {
     placeholder: 'Search parks, districts, sub-districts…',
@@ -34,6 +36,13 @@ export const en = {
   },
   pages: {
     accountSettingsTitle: 'Account settings',
+    dssTitle: 'Decision Support',
+    dssDescription: 'Find which sub-districts need action first and why',
+    reportsTitle: 'Reports',
+    reportsDescription: 'Create a PDF summary of a sub-district, district or Bangkok for a selected year',
+    /** Empty state of a section that is not built yet (DSS, Reports). */
+    inDevelopmentTitle: 'In development',
+    inDevelopmentText: 'This section is being built and will be available in a later version.',
   },
   map: {
     legendTitle: 'Accessibility to Open Public Space',
@@ -602,11 +611,19 @@ export const th: DeepPartial<Strings> = {
   },
   pages: {
     accountSettingsTitle: 'ตั้งค่าบัญชี',
+    dssTitle: 'ระบบช่วยตัดสินใจ',
+    dssDescription: 'ดูว่าแขวงใดควรแก้ไขก่อน และเพราะอะไร',
+    reportsTitle: 'สร้างรายงาน',
+    reportsDescription: 'สร้างสรุปผลเป็น PDF ของแขวง เขต หรือกรุงเทพฯ ตามปีที่เลือก',
+    inDevelopmentTitle: 'อยู่ระหว่างพัฒนา',
+    inDevelopmentText: 'ส่วนนี้กำลังพัฒนา และจะเปิดให้ใช้งานในเวอร์ชันถัดไป',
   },
   nav: {
     map: 'แผนที่',
     dashboard: 'แดชบอร์ด',
     compare: 'เปรียบเทียบ',
+    dss: 'ระบบช่วยตัดสินใจ',
+    reports: 'สร้างรายงาน',
   },
   search: {
     placeholder: 'ค้นหาสวน เขต แขวง…',
