@@ -30,3 +30,4 @@ dist-ssr
 # API server secrets (commit only server/.env.example)
 server/.env
 server/dist
+__pycache__/
