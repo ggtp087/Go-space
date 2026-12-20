@@ -38,6 +38,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 from shapely import wkb
+from shapely.ops import substring
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gap_rules import CLASS_UPPER_BOUNDS_M, critical_threshold, distance_class, is_critical  # noqa: E402
@@ -90,8 +91,10 @@ CELLS_SQL = """
    where c0.covered < 1 and p.pt is not null and not st_isempty(p.pt)"""
 
 
-def build_graph(cur):
-    """The e08 road graph with entrances tied in. Returns (G, node_xy, entrances[(ops_id, opened_year, node)])."""
+def build_graph(cur, with_edges=False):
+    """The e08 road graph with entrances tied in. Returns (G, node_xy, entrances[(ops_id, opened_year, node)]);
+    with_edges=True also returns the edge list [(u, v, length, LineString)] (split pieces cut with substring),
+    which recommend.py needs to draw service areas along the roads."""
     cur.execute('select st_asbinary(road_geom) from spatial.road_networks')
     key = {}
 
@@ -150,7 +153,8 @@ def build_graph(cur):
         positions.append(length)
         nodes.append(v)
         for k in range(len(positions) - 1):
-            new_edges.append([nodes[k], nodes[k + 1], positions[k + 1] - positions[k], None])
+            piece = substring(geom, positions[k], positions[k + 1]) if with_edges else None
+            new_edges.append([nodes[k], nodes[k + 1], positions[k + 1] - positions[k], piece])
     edges = [edges[i] for i in range(len(edges)) if i not in replaced] + new_edges
 
     weights = {}
@@ -170,7 +174,10 @@ def build_graph(cur):
     for i, (x, y) in split_xy.items():
         node_xy[i] = (x, y)
     log(f'graph: {n:,} nodes, {len(pairs):,} undirected edges')
-    return graph, node_xy, [(ops, year, entrance_node[i]) for i, (ops, year, _, _) in enumerate(entrances)]
+    entrance_list = [(ops, year, entrance_node[i]) for i, (ops, year, _, _) in enumerate(entrances)]
+    if with_edges:
+        return graph, node_xy, entrance_list, edges
+    return graph, node_xy, entrance_list
 
 
 def compute_year(cur, year, graph, node_xy, entrances):
