@@ -55,6 +55,7 @@ function resolveStrings(language: Language): Strings {
       controlBar: { ...en.dashboard.controlBar, ...th.dashboard?.controlBar },
       rankingTitle: { ...en.dashboard.rankingTitle, ...th.dashboard?.rankingTitle },
     },
+    dss: { ...en.dss, ...th.dss },
     compare: { ...en.compare, ...th.compare },
     info: {
       ...en.info,

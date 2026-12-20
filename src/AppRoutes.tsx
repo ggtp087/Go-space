@@ -10,6 +10,7 @@ import { MapPage } from './pages/MapPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { ComparePage } from './pages/ComparePage'
 import { DssPage } from './pages/DssPage'
+import { DssSubdistrictPage } from './pages/DssSubdistrictPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { AccountSettingsPage } from './pages/AccountSettingsPage'
 
@@ -39,6 +40,7 @@ export function AppRoutes() {
         <Route path="/comparison" element={<ComparePage />} />
         <Route path="/compare" element={<Navigate to="/comparison" replace />} />
         <Route path="/dss" element={<DssPage />} />
+        <Route path="/dss/subdistrict/:code" element={<DssSubdistrictPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/account" element={<AccountSettingsPage />} />
       </Route>

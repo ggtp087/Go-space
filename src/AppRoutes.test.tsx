@@ -7,6 +7,8 @@ import { LanguageProvider } from './i18n/LanguageProvider'
 import { AreaProvider } from './state/AreaProvider'
 import { AuthProvider } from './state/AuthProvider'
 import type { ApiUser } from './data/api/client'
+import { YearContext } from './state/YearContext'
+import { DSS_FIXTURE } from './data/dssFixture.test-data'
 
 const USER: ApiUser = {
   user_id: 1,
@@ -26,6 +28,7 @@ function stubApi(signedIn: boolean) {
     vi.fn(async (url: string) => {
       const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
       if (url.startsWith('/api/auth/me')) return signedIn ? json(200, { user: USER }) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
+      if (url.startsWith('/api/dss/priority')) return signedIn ? json(200, DSS_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       return json(200, [])
     }),
   )
@@ -40,14 +43,16 @@ function renderAt(path: string, language: 'en' | 'th' = 'en') {
   window.localStorage.setItem('go-space:language', language)
   return render(
     <LanguageProvider>
-      <AreaProvider>
-        <AuthProvider>
-          <MemoryRouter initialEntries={[path]}>
-            <AppRoutes />
-            <LocationProbe />
-          </MemoryRouter>
-        </AuthProvider>
-      </AreaProvider>
+      <YearContext.Provider value={{ year: 2025, setYear: () => {}, years: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025] }}>
+        <AreaProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={[path]}>
+              <AppRoutes />
+              <LocationProbe />
+            </MemoryRouter>
+          </AuthProvider>
+        </AreaProvider>
+      </YearContext.Provider>
     </LanguageProvider>,
   )
 }
@@ -78,31 +83,54 @@ describe('top navigation', () => {
   })
 })
 
-describe.each([
-  ['/dss', 'Decision Support', 'Find which sub-districts need action first and why', 'ระบบช่วยตัดสินใจ', 'ดูว่าแขวงใดควรแก้ไขก่อน และเพราะอะไร'],
-  ['/reports', 'Reports', 'Create a PDF summary of a sub-district, district or Bangkok for a selected year', 'สร้างรายงาน', 'สร้างสรุปผลเป็น PDF ของแขวง เขต หรือกรุงเทพฯ ตามปีที่เลือก'],
-])('%s', (path, titleEn, descriptionEn, titleTh, descriptionTh) => {
-  it('redirects to /login with the return path when signed out', async () => {
+describe.each([['/dss'], ['/reports'], ['/dss/subdistrict/102401']])('%s when signed out', (path) => {
+  it('redirects to /login with the return path', async () => {
     stubApi(false)
     renderAt(path)
-    expect(await screen.findByTestId('location', {}, { timeout: 2000 })).toBeTruthy()
     await vi.waitFor(() => expect(screen.getByTestId('location').textContent).toBe(`/login|${path}`))
-    expect(screen.queryByRole('heading', { level: 1, name: titleEn })).toBeNull()
+    expect(screen.queryByRole('navigation')).toBeNull() // the app shell (navbar + page) is not rendered
+  })
+})
+
+describe('/dss when signed in', () => {
+  it('shows the Priority tab with the ranked table (EN)', async () => {
+    stubApi(true)
+    renderAt('/dss')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Decision Support' })).toBeTruthy()
+    expect(screen.getByText('Find which sub-districts need action first and why')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Priority', pressed: true })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Open Samae Dam' })).toBeTruthy()
   })
 
-  it('renders the page shell with the in-development state when signed in (EN)', async () => {
+  it('renders in Thai', async () => {
     stubApi(true)
-    renderAt(path)
-    expect(await screen.findByRole('heading', { level: 1, name: titleEn })).toBeTruthy()
-    expect(screen.getByText(descriptionEn)).toBeTruthy()
+    renderAt('/dss', 'th')
+    expect(await screen.findByRole('heading', { level: 1, name: 'ระบบช่วยตัดสินใจ' })).toBeTruthy()
+    expect(screen.getByText('ดูว่าแขวงใดควรแก้ไขก่อน และเพราะอะไร')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'จัดลำดับ', pressed: true })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'เปิด แสมดำ' })).toBeTruthy()
+  })
+
+  it('opens the sub-district stub page with the same numbers', async () => {
+    stubApi(true)
+    renderAt('/dss/subdistrict/101001')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Min Buri' })).toBeTruthy()
+    const text = document.querySelector('main')!.textContent
+    for (const value of ['4 of 4', '41 of 4', '78,426', '97,200', '19.3%', '0.43%', 'OPS present, hard to reach']) expect(text).toContain(value)
+  })
+})
+
+describe('/reports when signed in', () => {
+  it('renders the page shell with the in-development state (EN + TH)', async () => {
+    stubApi(true)
+    renderAt('/reports')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeTruthy()
+    expect(screen.getByText('Create a PDF summary of a sub-district, district or Bangkok for a selected year')).toBeTruthy()
     expect(within(screen.getByRole('status')).getByText('In development')).toBeTruthy()
-  })
-
-  it('renders the page shell in Thai', async () => {
-    stubApi(true)
-    renderAt(path, 'th')
-    expect(await screen.findByRole('heading', { level: 1, name: titleTh })).toBeTruthy()
-    expect(screen.getByText(descriptionTh)).toBeTruthy()
+    cleanup()
+    renderAt('/reports', 'th')
+    expect(await screen.findByRole('heading', { level: 1, name: 'สร้างรายงาน' })).toBeTruthy()
+    expect(screen.getByText('สร้างสรุปผลเป็น PDF ของแขวง เขต หรือกรุงเทพฯ ตามปีที่เลือก')).toBeTruthy()
     expect(within(screen.getByRole('status')).getByText('อยู่ระหว่างพัฒนา')).toBeTruthy()
   })
 })

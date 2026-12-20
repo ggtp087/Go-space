@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser'
 import express, { type ErrorRequestHandler } from 'express'
 import { metaRouter } from './routes/meta.js'
 import { createAuthRouter } from './routes/auth.js'
+import { dssRouter } from './routes/dss.js'
 import { createPasswordResetRouter, type PasswordResetLimits } from './routes/passwordReset.js'
 import { layersRouter } from './routes/layers.js'
 import { opsRouter } from './routes/ops.js'
@@ -18,7 +19,7 @@ export function createApp(options: { passwordResetLimits?: PasswordResetLimits }
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())
 
-  app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, createAuthRouter(), createPasswordResetRouter(options.passwordResetLimits))
+  app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, dssRouter, createAuthRouter(), createPasswordResetRouter(options.passwordResetLimits))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })
