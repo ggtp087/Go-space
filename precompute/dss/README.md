@@ -60,10 +60,16 @@ PYTHONHOME=~/.cache/gospace-qgis-python "$QGIS/MacOS/python3.12" -s -P precomput
 (`-s -P`: no user site-packages, no current directory on the import path.
 Not `-I`, which would ignore `PYTHONHOME`.)
 
-Runtime: about 15 minutes on the development Mac — about 12 s to build the
-road graph, then about 85–90 s per year, almost all of it the PostGIS
-overlay of the cells with the service area. About 1.45 million rows
-(≈ 160,000 per year).
+Runtime: about 13–14 minutes on the development Mac — about 11 s to build
+the road graph, then about 86–89 s per year, almost all of it the PostGIS
+overlay of the cells with the service area. 1,448,885 rows (≈ 160,000 per
+year), about 156 MB with indexes. While it runs, the TRUNCATE lock makes
+the Gap Grid API wait until the run commits.
+
+Stored values: `distance_m` and `snap_m` to 0.1 m (the class is decided on
+the stored distance, so 600.0 is always class 1). `covered_fraction` is a
+`real` and is capped at 0.999999 so it stays below 1; `population` keeps the
+exact uncovered value.
 
 ### Tests
 

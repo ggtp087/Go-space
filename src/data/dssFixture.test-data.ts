@@ -19,7 +19,7 @@ function row(over: Partial<DssPriorityRow>): DssPriorityRow {
   }
 }
 
-/** A small /api/dss/priority answer for 2025 (values from the real data for the first three rows). */
+/** A small /api/dss/priority answer for 2025: names and figures from the real data, sub-district codes made up. */
 export const DSS_FIXTURE: DssPriorityResponse = {
   year: 2025,
   district: null,

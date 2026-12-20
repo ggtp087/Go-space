@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
+import jwt from 'jsonwebtoken'
 import request from 'supertest'
 import type { Express } from 'express'
+import { passwordChangedStamp, SESSION_COOKIE } from '../src/auth.js'
 import { appPool } from '../src/db.js'
 import { setMailDeliveryForTests, type OutgoingMail } from '../src/mailer.js'
 
@@ -75,4 +77,17 @@ export async function cleanupTestUsers(): Promise<void> {
     [pattern],
   )
   await appPool.query('delete from app.users where email like $1', [pattern])
+}
+
+/**
+ * A session cookie for the first existing user, signed here with the same
+ * claims as startSession — for read-only API tests that must not create
+ * accounts or write sign-in logs.
+ */
+export async function signedSessionCookie(): Promise<string> {
+  const { rows } = await appPool.query<{ user_id: number }>('select user_id from app.users order by user_id limit 1')
+  if (!rows[0]) throw new Error('These tests need one existing user in app.users')
+  const pwc = await passwordChangedStamp(appPool, rows[0].user_id)
+  const token = jwt.sign({ sub: String(rows[0].user_id), pwc }, process.env.JWT_SECRET!, { algorithm: 'HS256', expiresIn: '5m' })
+  return `${SESSION_COOKIE}=${token}`
 }

@@ -1,7 +1,11 @@
 import { Link, useParams } from 'react-router-dom'
 import { Card } from '../components/ui/Card'
-import { LabelChip } from '../components/dss/DssParts'
-import { adviceText } from '../components/dss/dssText'
+import { DssInfo, LabelChip } from '../components/dss/DssParts'
+import { adviceText, formatP75 } from '../components/dss/dssText'
+import { GapGridMap } from '../components/dss/GapGridMap'
+import { GapLegend } from '../components/dss/GapLegend'
+import { Button } from '../components/ui/Button'
+import { useGapGrid } from '../data/dssGap'
 import { districtName, subdistrictName, useDssPriority } from '../data/dss'
 import { formatCount } from '../data/opsCounts'
 import { useSessionEndedOn401 } from '../data/useSessionEndedOn401'
@@ -10,7 +14,7 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { formatPct, PCT_DECIMALS } from '../lib/format'
 import { useYear } from '../state/YearContext'
 
-/** /dss/subdistrict/:code — for now the sub-district's priority numbers; DSS functions 2–4 will fill this page. */
+/** /dss/subdistrict/:code — the sub-district's priority numbers (function 1) and its walking-distance gap grid (function 2); functions 3–4 will follow. */
 export function DssSubdistrictPage() {
   const { code = '' } = useParams()
   const { t, language } = useLanguage()
@@ -83,6 +87,52 @@ export function DssSubdistrictPage() {
         </div>
         <p className="mt-4 rounded-lg border border-dashed border-line-2 p-3 text-[12.5px] text-slate">{t.dss.detailComingSoon}</p>
       </Card>
+
+      <GapGridSection year={year} code={row.subdistrict_code} name={subdistrictName(row, language)} />
     </div>
+  )
+}
+
+function GapGridSection({ year, code, name }: { year: number; code: string; name: string }) {
+  const { t, language } = useLanguage()
+  const state = useGapGrid(year, code)
+  useSessionEndedOn401(state.status === 'error' ? state.error : null)
+  const yearText = formatYear(year, language)
+  const p75 = state.status === 'ready' ? formatP75(state.data.threshold.p75_population) : '…'
+  return (
+    <Card
+      className="mt-6"
+      title={t.dss.gapTitle}
+      subtitle={t.dss.gapSubtitle.replace('{year}', yearText)}
+      info={
+        <DssInfo
+          name={t.dss.gapInfoName}
+          answers={t.dss.gapInfoAnswers.replace('{year}', yearText)}
+          decides={t.dss.gapInfoDecides.replace('{p75}', p75).replace('{year}', yearText)}
+        />
+      }
+    >
+      {state.status === 'ready' ? (
+        <div className="flex gap-6">
+          <div className="min-w-0 flex-1">
+            <GapGridMap data={state.data} name={name} />
+          </div>
+          <div className="w-72 flex-none">
+            <GapLegend data={state.data} />
+          </div>
+        </div>
+      ) : state.status === 'error' ? (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-[13px] text-red-700">
+          <p className="font-semibold">{t.dss.gapLoadError}</p>
+          <Button className="mt-3" variant="secondary" onClick={state.retry}>
+            {t.common.retry}
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="text-[13px] text-slate">
+          {t.dss.gapLoading}
+        </p>
+      )}
+    </Card>
   )
 }

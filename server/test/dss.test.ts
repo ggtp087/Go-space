@@ -1,23 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import jwt from 'jsonwebtoken'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
-import { passwordChangedStamp, SESSION_COOKIE } from '../src/auth.js'
-import { appPool, pool } from '../src/db.js'
+import { SESSION_COOKIE } from '../src/auth.js'
+import { pool } from '../src/db.js'
 import { LOW_ACCESS_BELOW_PCT, priorityLabel } from '../src/dss.js'
+import { signedSessionCookie } from './helpers.js'
 
-// Read-only: no account is created. The session cookie is signed here for an
-// existing user (same claims as startSession), so nothing is written.
+// Read-only: no account is created (signedSessionCookie signs a session for an
+// existing user), so nothing is written.
 
 const app = createApp()
 let cookie = ''
 
 beforeAll(async () => {
-  const { rows } = await appPool.query<{ user_id: number }>('select user_id from app.users order by user_id limit 1')
-  if (!rows[0]) throw new Error('These tests need one existing user in app.users')
-  const pwc = await passwordChangedStamp(appPool, rows[0].user_id)
-  const token = jwt.sign({ sub: String(rows[0].user_id), pwc }, process.env.JWT_SECRET!, { algorithm: 'HS256', expiresIn: '5m' })
-  cookie = `${SESSION_COOKIE}=${token}`
+  cookie = await signedSessionCookie()
 })
 
 afterAll(async () => {

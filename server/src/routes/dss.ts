@@ -113,3 +113,130 @@ dssRouter.get('/dss/priority', requireAuth, async (req, res) => {
     rows: shown,
   })
 })
+
+// --- DSS function 2: Gap Grid -------------------------------------------------
+// Pre-computed by precompute/dss/gap_grid.py into spatial.dss_gap_grid and
+// spatial.dss_gap_thresholds; this endpoint only reads them.
+
+/** Distance classes as stored (upper bound included, metres; null = no upper bound). */
+export const GAP_CLASSES = [
+  { class: 1, max_m: 600 },
+  { class: 2, max_m: 800 },
+  { class: 3, max_m: 1200 },
+  { class: 4, max_m: 2000 },
+  { class: 5, max_m: null },
+] as const
+
+type GapCellRow = {
+  pop_grid_id: number
+  distance_m: number
+  distance_class: number
+  population: number
+  is_critical: boolean
+  geometry: unknown
+}
+
+/** Cells are ~88 m squares clipped at sub-district edges; 1 m keeps them exact while dropping redundant clip vertices. */
+const CELL_SIMPLIFY_M = 1
+const SERVICE_AREA_SIMPLIFY_M = 5
+
+/**
+ * GET /api/dss/gap-grid?year=&subdistrict= — signed in only.
+ * The sub-district's cells outside the year's service area (GeoJSON, EPSG:4326)
+ * with distance to the nearest open OPS, class and critical flag; people per
+ * class; the year's P75 (critical threshold); the merged service area outline.
+ */
+dssRouter.get('/dss/gap-grid', requireAuth, async (req, res) => {
+  const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
+  if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required')
+  const code = parseAreaCode(req.query.subdistrict, 'subdistrict')
+  if (!/^\d{6}$/.test(code)) throw badRequest('subdistrict must be a 6-digit sub-district code')
+  const info = await resolveYear(year)
+
+  const [area] = await query<{
+    subdistrict_id: number
+    subdistrict_code: string
+    subdistrict_name_en: string
+    subdistrict_name_th: string
+    district_code: string
+    district_name_en: string
+    district_name_th: string
+    total_population: number
+    population_with_access: number
+    service_area: unknown
+  }>(
+    'dss gap area',
+    `select s.subdistrict_id, s.subdistrict_code, s.subdistrict_name_en, s.subdistrict_name_th,
+            d.district_code, d.district_name_en, d.district_name_th,
+            ar.total_population, ar.population_with_access,
+            case when ar.result_geom is null then null
+                 else ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(ar.result_geom, ${SERVICE_AREA_SIMPLIFY_M}), 4326), 6)::json end as service_area
+       from spatial.subdistricts s
+       join spatial.districts d on d.district_id = s.district_id
+       left join spatial.assessment_results ar on ar.subdistrict_id = s.subdistrict_id and ar.assessment_id = $2
+      where s.subdistrict_code = $1`,
+    [code, info.assessment_id],
+  )
+  if (!area) throw new HttpError(404, `Unknown sub-district ${code}`)
+
+  const [threshold] = await query<{ p75_population: number; critical_cell_count: number; critical_population: number }>(
+    'dss gap threshold',
+    'select p75_population, critical_cell_count, critical_population from spatial.dss_gap_thresholds where analysis_id = $1',
+    [info.analysis_id],
+  )
+  if (!threshold) throw new HttpError(500, `Gap grid not computed for ${year} (run precompute/dss/gap_grid.py)`)
+
+  const cells = await query<GapCellRow>(
+    'dss gap cells',
+    `select g.pop_grid_id, g.distance_m, g.distance_class, g.population, g.is_critical,
+            ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(p.pop_grid_geom, ${CELL_SIMPLIFY_M}), 4326), 6)::json as geometry
+       from spatial.dss_gap_grid g
+       join spatial.population_grids p on p.pop_grid_id = g.pop_grid_id
+      where g.analysis_id = $1 and g.subdistrict_id = $2
+      order by g.pop_grid_id`,
+    [info.analysis_id, area.subdistrict_id],
+  )
+
+  const classes = GAP_CLASSES.map((c) => ({ ...c, cells: 0, population: 0, critical_cells: 0, critical_population: 0 }))
+  for (const cell of cells) {
+    const bucket = classes[cell.distance_class - 1]
+    bucket.cells += 1
+    bucket.population += cell.population
+    if (cell.is_critical) {
+      bucket.critical_cells += 1
+      bucket.critical_population += cell.population
+    }
+  }
+
+  res.json({
+    year,
+    subdistrict: {
+      code: area.subdistrict_code,
+      name_en: area.subdistrict_name_en,
+      name_th: area.subdistrict_name_th,
+      district_code: area.district_code,
+      district_name_en: area.district_name_en,
+      district_name_th: area.district_name_th,
+      total_population: area.total_population,
+      people_without_access: area.total_population - area.population_with_access,
+    },
+    threshold: { p75_population: threshold.p75_population },
+    classes,
+    people_outside: classes.reduce((sum, c) => sum + c.population, 0),
+    service_area: area.service_area,
+    cells: {
+      type: 'FeatureCollection',
+      features: cells.map((cell) => ({
+        type: 'Feature',
+        geometry: cell.geometry,
+        properties: {
+          id: cell.pop_grid_id,
+          distance_m: cell.distance_m,
+          class: cell.distance_class,
+          population: cell.population,
+          critical: cell.is_critical,
+        },
+      })),
+    },
+  })
+})
