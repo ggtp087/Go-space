@@ -42,8 +42,8 @@ from shapely import wkb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gap_rules import CLASS_UPPER_BOUNDS_M, critical_threshold, distance_class, is_critical  # noqa: E402
 
-YEARS = range(2017, 2026)
-COVERED_FRACTION_MAX = 0.999999  # = server/src/yearRange.ts MIN_YEAR..MAX_YEAR
+YEARS = range(2017, 2026)  # = server/src/yearRange.ts MIN_YEAR..MAX_YEAR
+COVERED_FRACTION_MAX = 0.999999  # covered_fraction is real (float4); see the COPY below
 HERE = os.path.dirname(os.path.abspath(__file__))
 T0 = time.time()
 
@@ -191,7 +191,9 @@ def compute_year(cur, year, graph, node_xy, entrances):
     cells = []
     for r, s, d in zip(rows, snap, distance):
         population = r[2] * (1.0 - r[3])
-        cells.append((r[0], r[1], float(d), float(s), distance_class(float(d)), population, r[3]))
+        # Distances are stored to 0.1 m; classify the stored value, so a stored 600.0 is always class 1.
+        d = round(float(d), 1)
+        cells.append((r[0], r[1], d, round(float(s), 1), distance_class(d), population, r[3]))
     p75 = critical_threshold((c[4], c[5]) for c in cells)
     critical = [is_critical(c[4], c[5], p75) for c in cells]
     far_count = sum(1 for c in cells if c[4] >= 4 and c[5] > 0)
