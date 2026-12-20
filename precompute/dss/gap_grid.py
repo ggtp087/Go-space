@@ -42,7 +42,8 @@ from shapely import wkb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gap_rules import CLASS_UPPER_BOUNDS_M, critical_threshold, distance_class, is_critical  # noqa: E402
 
-YEARS = range(2017, 2026)  # = server/src/yearRange.ts MIN_YEAR..MAX_YEAR
+YEARS = range(2017, 2026)
+COVERED_FRACTION_MAX = 0.999999  # = server/src/yearRange.ts MIN_YEAR..MAX_YEAR
 HERE = os.path.dirname(os.path.abspath(__file__))
 T0 = time.time()
 
@@ -219,7 +220,10 @@ def main():
         analysis_id, cells, critical, p75, far_count, n_sources = compute_year(cur, year, graph, node_xy, entrances)
         buf = io.StringIO()
         for c, crit in zip(cells, critical):
-            buf.write(f'{analysis_id}\t{c[0]}\t{c[1]}\t{c[2]:.1f}\t{c[3]:.1f}\t{c[4]}\t{c[5]!r}\t{c[6]!r}\t{"t" if crit else "f"}\n')
+            # covered_fraction is a real (float4): a cell covered 0.99999999998 would round to 1.0 and break the
+            # "< 1" check, so it is stored capped at 0.999999. population keeps the exact uncovered value.
+            covered = min(c[6], COVERED_FRACTION_MAX)
+            buf.write(f'{analysis_id}\t{c[0]}\t{c[1]}\t{c[2]:.1f}\t{c[3]:.1f}\t{c[4]}\t{c[5]!r}\t{covered!r}\t{"t" if crit else "f"}\n')
         buf.seek(0)
         cur.copy_expert(
             'COPY spatial.dss_gap_grid (analysis_id, pop_grid_id, subdistrict_id, distance_m, snap_m, distance_class, '
