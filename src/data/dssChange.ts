@@ -1,7 +1,7 @@
 import { apiGet } from './api/client'
 import { createResourceCache, useResource, type ResourceState } from './resource'
 import type { Language } from '../i18n/LanguageContext'
-import { roundPct } from '../lib/format'
+import { PCT_DECIMALS, roundPct, shownPctChange } from '../lib/format'
 
 // DSS function 5 — GET /api/dss/alerts and /api/dss/change (signed in),
 // pre-computed by precompute/dss/access_change.py. The alert rule is decided
@@ -68,15 +68,15 @@ function round1(value: number): number {
 }
 
 /**
- * The split as displayed: the total and the OPS part are rounded (points to
- * 1 decimal, people to whole people), and the population part is the
- * displayed total minus the displayed OPS part, so the parts shown always
- * add up to the total shown. The total is the raw change rounded (not the
- * difference of the two rounded access values), so a population effect of
- * about 0 never shows as ±0.1 because of rounding.
+ * The split as displayed. The points total is the difference of the two
+ * displayed access values (project rule: differences use displayed values),
+ * so it always matches the "Access a% → b%" line; people likewise use the
+ * displayed (whole) people without access. The OPS part is the raw effect
+ * rounded, and the population part is the displayed total minus the
+ * displayed OPS part, so the parts shown always add up to the total shown.
  */
 export function displaySplit(c: AccessChange) {
-  const totalPoints = round1(c.access_now - c.access_prev)
+  const totalPoints = shownPctChange(c.access_now, c.access_prev, PCT_DECIMALS.access_pct)
   const opsPoints = round1(c.effect_ops)
   const totalPeople = Math.round(c.people_without_now) - Math.round(c.people_without_prev)
   const opsPeople = Math.round(c.effect_ops_people) || 0
@@ -90,12 +90,21 @@ export function displaySplit(c: AccessChange) {
   }
 }
 
-export type CauseReason = 'no_ops' | 'outpaced' | 'shift'
+/**
+ * Which cause sentence an alert gets, from the displayed people split:
+ * - 'no_ops': no OPS effect (0 people) and the population grew;
+ * - 'reached_but_outgrown': new OPS reached some people (OPS part < 0), but
+ *   the population outside service areas grew by more;
+ * - 'ops_lost': OPS within reach shrank (OPS part > 0; not in the 2017-2025 data);
+ * - 'shift': no OPS effect and no population growth, so people moved outside the service area.
+ */
+export type CauseReason = 'no_ops' | 'reached_but_outgrown' | 'ops_lost' | 'shift'
 
-/** Why people without access rose: population grew with no new space reaching it, grew faster than new spaces, or moved. */
-export function causeReason(c: AccessChange): { reason: CauseReason; reachedByNewOps: number } {
-  const reachedByNewOps = Math.max(0, -Math.round(c.effect_ops_people))
+export function causeReason(c: AccessChange): { reason: CauseReason; reachedByNewOps: number; lostByOps: number; populationOutsideGrowth: number } {
+  const { opsPeople, populationPeople } = displaySplit(c)
+  const reachedByNewOps = Math.max(0, -opsPeople)
+  const lostByOps = Math.max(0, opsPeople)
   const grew = Math.round(c.total_population_now) > Math.round(c.total_population_prev)
-  if (!grew) return { reason: 'shift', reachedByNewOps }
-  return { reason: reachedByNewOps > 0 ? 'outpaced' : 'no_ops', reachedByNewOps }
+  const reason: CauseReason = reachedByNewOps > 0 ? 'reached_but_outgrown' : lostByOps > 0 ? 'ops_lost' : grew ? 'no_ops' : 'shift'
+  return { reason, reachedByNewOps, lostByOps, populationOutsideGrowth: populationPeople }
 }

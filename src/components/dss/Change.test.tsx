@@ -7,8 +7,9 @@ import { AlertsView, ChangeView } from './Change'
 import { causeSentence } from './changeText'
 import { LanguageProvider } from '../../i18n/LanguageProvider'
 import { en, th, type Strings } from '../../i18n/strings'
-import { displaySplit } from '../../data/dssChange'
-import { ALERTS_FIXTURE, CHANGE_FIXTURE, GROWTH_NO_OPS, GROWTH_OUTPACED } from '../../data/dssChangeFixture.test-data'
+import { causeReason, displaySplit } from '../../data/dssChange'
+import { formatPctNumber } from '../../lib/format'
+import { ALERTS_FIXTURE, BANG_CHAN_2022, CHANGE_FIXTURE, GROWTH_NO_OPS, GROWTH_OUTPACED, SAM_SEN_NOK_2022 } from '../../data/dssChangeFixture.test-data'
 
 const thStrings = { ...en, dss: { ...en.dss, ...th.dss } } as Strings
 
@@ -45,31 +46,65 @@ describe('cause sentence', () => {
     )
   })
 
-  it('growth outpaced new spaces, and access moved', () => {
+  it('new open public space reached some people, but the population outside service areas grew by more (EN + TH)', () => {
     expect(causeSentence(GROWTH_OUTPACED, en)).toBe(
-      'People without access rose by 650 (10,000 → 10,650): population grew faster than new open public space could reach (new spaces reached 400 people); access went from 50.0% to 51.6%.',
+      'People without access rose by 650 (10,000 → 10,650): new open public space reached 400 people, but the population outside service areas grew by 1,050; access went from 50.0% to 51.6%.',
+    )
+    expect(causeSentence(GROWTH_OUTPACED, thStrings)).toBe(
+      'คนที่เข้าไม่ถึงเพิ่มขึ้น 650 คน (10,000 → 10,650): พื้นที่เปิดโล่งสาธารณะใหม่ทำให้คนเข้าถึงได้ 400 คน แต่ประชากรนอกพื้นที่บริการเพิ่มขึ้น 1,050 คน การเข้าถึงเปลี่ยนจาก 50.0% เป็น 51.6%',
     )
   })
 
-  it('people moved outside the service area without total growth', () => {
+  it('Bang Chan 2022 (stored values): new OPS reached 133 people, outside grew by 1,157', () => {
+    expect(causeReason(BANG_CHAN_2022)).toEqual({ reason: 'reached_but_outgrown', reachedByNewOps: 133, lostByOps: 0, populationOutsideGrowth: 1_157 })
+    expect(causeSentence(BANG_CHAN_2022, en)).toBe(
+      'People without access rose by 1,024 (89,407 → 90,431): new open public space reached 133 people, but the population outside service areas grew by 1,157; access went from 7.2% to 7.3%.',
+    )
+  })
+
+  it('uses the reached variant even without total population growth', () => {
+    expect(causeReason({ ...GROWTH_OUTPACED, total_population_now: GROWTH_OUTPACED.total_population_prev }).reason).toBe('reached_but_outgrown')
+  })
+
+  it('an OPS effect under half a person counts as none, as in the table', () => {
+    expect(causeReason({ ...GROWTH_NO_OPS, effect_ops_people: -0.4 }).reason).toBe('no_ops')
+  })
+
+  it('open public space within reach shrank (EN + TH)', () => {
+    const lost = { ...GROWTH_NO_OPS, effect_ops_people: 300, effect_population_people: 1_456.9 }
+    expect(causeSentence(lost, en)).toContain(': open public space within reach shrank, leaving 300 more people without access;')
+    expect(causeSentence(lost, thStrings)).toContain(': พื้นที่เปิดโล่งสาธารณะที่เข้าถึงได้ลดลง ทำให้คนเข้าไม่ถึงเพิ่มขึ้น 300 คน การเข้าถึง')
+  })
+
+  it('people moved outside the service area without total growth (EN + TH)', () => {
     const shift = { ...GROWTH_NO_OPS, total_population_now: GROWTH_NO_OPS.total_population_prev - 10 }
+    expect(causeReason(shift).reason).toBe('shift')
     expect(causeSentence(shift, en)).toContain(': more people now live outside the service area;')
+    expect(causeSentence(shift, thStrings)).toContain(': มีคนอาศัยอยู่นอกพื้นที่บริการมากขึ้น การเข้าถึง')
   })
 })
 
 describe('displayed split', () => {
-  it('parts add up to the total shown, in points and people', () => {
-    for (const c of [GROWTH_NO_OPS, GROWTH_OUTPACED, { ...GROWTH_OUTPACED, effect_ops: 2.04, access_now: 51.66 }]) {
+  it('parts add up to the total shown, and the total is the difference of the displayed access values', () => {
+    const cases = [GROWTH_NO_OPS, GROWTH_OUTPACED, SAM_SEN_NOK_2022, BANG_CHAN_2022]
+    for (let i = 0; i < 200; i++) {
+      const prev = (i * 7.31) % 100
+      const now = Math.min(100, prev + ((i * 3.77) % 9) - 2)
+      const ops = Math.max(0, now - prev) * ((i % 5) / 4)
+      cases.push({ ...GROWTH_NO_OPS, access_prev: prev, access_now: now, effect_ops: ops, effect_population: now - prev - ops, effect_ops_people: -i * 1.37 })
+    }
+    for (const c of cases) {
       const s = displaySplit(c)
+      const shown = Number(formatPctNumber(c.access_now, 1)) - Number(formatPctNumber(c.access_prev, 1))
+      expect(Math.round(s.totalPoints * 10)).toBe(Math.round(shown * 10))
       expect(Math.round((s.opsPoints + s.populationPoints) * 10)).toBe(Math.round(s.totalPoints * 10))
       expect(s.opsPeople + s.populationPeople).toBe(s.totalPeople)
+      expect(s.totalPeople).toBe(Math.round(c.people_without_now) - Math.round(c.people_without_prev))
     }
-    // 13.94% -> 18.66% (shown 13.9% -> 18.7%): total +4.7 from the raw change, so population stays 0.0
-    expect(displaySplit({ ...GROWTH_OUTPACED, access_prev: 13.94, access_counterfactual: 18.66, access_now: 18.66, effect_ops: 4.72, effect_population: 0 })).toMatchObject({
-      totalPoints: 4.7,
-      opsPoints: 4.7,
-      populationPoints: 0,
-    })
+  })
+
+  it('Sam Sen Nok 2022 (stored values): 13.9% → 18.7% gives total +4.8 = OPS +4.7 + population +0.1', () => {
+    expect(displaySplit(SAM_SEN_NOK_2022)).toEqual({ totalPoints: 4.8, opsPoints: 4.7, populationPoints: 0.1, totalPeople: -1_590, opsPeople: -1_665, populationPeople: 75 })
     expect(displaySplit(GROWTH_OUTPACED)).toEqual({ totalPoints: 1.6, opsPoints: 2, populationPoints: -0.4, totalPeople: 650, opsPeople: -400, populationPeople: 1050 })
   })
 })

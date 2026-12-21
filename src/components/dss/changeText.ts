@@ -3,13 +3,18 @@ import { causeReason, type AccessChange } from '../../data/dssChange'
 import { formatCount } from '../../data/opsCounts'
 import { formatPct, formatPctChange, PCT_DECIMALS } from '../../lib/format'
 
-/** "People without access rose by 1,757 (84,029 → 85,786): population grew while …; access stayed at 7.2%." */
+/**
+ * "People without access rose by 1,757 (84,029 → 85,786): {reason}; access stayed at 7.2%."
+ * The reason is one of four variants (causeReason in data/dssChange.ts).
+ */
 export function causeSentence(c: AccessChange, t: Strings): string {
-  const { reason, reachedByNewOps } = causeReason(c)
-  const reasonText = (reason === 'no_ops' ? t.dss.alReasonNoOps : reason === 'outpaced' ? t.dss.alReasonOutpaced : t.dss.alReasonShift).replace(
-    '{count}',
-    formatCount(reachedByNewOps),
-  )
+  const { reason, reachedByNewOps, lostByOps, populationOutsideGrowth } = causeReason(c)
+  const reasonText = {
+    no_ops: t.dss.alReasonNoOps,
+    reached_but_outgrown: t.dss.alReasonReached.replace('{reached}', formatCount(reachedByNewOps)).replace('{grew}', formatCount(populationOutsideGrowth)),
+    ops_lost: t.dss.alReasonOpsLost.replace('{count}', formatCount(lostByOps)),
+    shift: t.dss.alReasonShift,
+  }[reason]
   const from = formatPct(c.access_prev, PCT_DECIMALS.access_pct)
   const to = formatPct(c.access_now, PCT_DECIMALS.access_pct)
   const accessText = from === to ? t.dss.alAccessSame.replace('{pct}', to) : t.dss.alAccessChanged.replace('{from}', from).replace('{to}', to)
