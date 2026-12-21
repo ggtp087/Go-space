@@ -71,6 +71,30 @@ describe('POST /api/auth/forgot-password', () => {
     expect(rows[0].used_at).toBeNull()
   })
 
+  it("builds the link from APP_BASE_URL, never from the request's Host header", async () => {
+    const own = createApp() // its own rate-limit counters, so the other tests keep their budget
+    const email = testEmail('host')
+    await registerUser(own, email)
+    const before = outbox.length
+    await request(own).post('/api/auth/forgot-password').set('Host', 'evil.example').set('X-Forwarded-Host', 'evil.example').send({ email, language: 'en' })
+    const mail = await waitForMail(outbox, before + 1)
+    expect(mail.text).toContain('http://app.test/reset-password?token=')
+    expect(`${mail.text} ${mail.html}`).not.toContain('evil.example')
+    expect(mail.html).toContain('href="http://app.test/reset-password?token=')
+  })
+
+  it('writes the email in both languages when the request does not say which', async () => {
+    const own = createApp()
+    const email = testEmail('bilingual')
+    await registerUser(own, email)
+    const before = outbox.length
+    await request(own).post('/api/auth/forgot-password').send({ email })
+    const mail = await waitForMail(outbox, before + 1)
+    expect(mail.subject).toBe('GO SPAce: reset your password / ตั้งรหัสผ่านใหม่')
+    expect(mail.text).toContain('expires in 30 minutes')
+    expect(mail.text).toContain('หมดอายุภายใน 30 นาที')
+  })
+
   it('logs the request: user_id for an account, attempted_email (no user) for an unknown email', async () => {
     const email = testEmail('log')
     const userId = await registerUser(app, email)

@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "migrate": "tsx src/migrate.ts",
     "test": "vitest run",
-    "browsers:install": "PLAYWRIGHT_BROWSERS_PATH=\"$(dirname \"$npm_package_json\")/.playwright\" playwright-core install --only-shell chromium"
+    "browsers:install": "PLAYWRIGHT_BROWSERS_PATH=\"$(dirname \"$npm_package_json\")/.playwright\" playwright-core install --only-shell chromium",
+    "mail:test": "tsx src/mailTest.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

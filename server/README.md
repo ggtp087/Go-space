@@ -102,11 +102,28 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'
 `/forgot-password` → emailed link `APP_BASE_URL/reset-password?token=…`
 (32 random bytes; only its SHA-256 hash is stored in
 `app.password_reset_tokens`, valid 30 minutes, one use; requesting a new link
-expires the older unused ones). Email settings in `server/.env`: `SMTP_HOST`,
-`SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_BASE_URL` (see
-`.env.example`; Gmail needs an app password). Without SMTP and only with
-`NODE_ENV=development` (set by `npm run dev`), the link is printed to the
-server console instead, and the startup log says so; never in production.
+expires the older unused ones). The link is always built from
+`APP_BASE_URL`, never from the request's Host header. The email (plain text +
+simple HTML) is in the language selected in the app, or in English and Thai
+when the request does not say; it says the link works once and expires in 30
+minutes, and is signed by GO SPAce (Senior Project, Faculty of ICT, Mahidol
+University).
+
+Email settings in `server/.env` (see `.env.example`): `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_SECURE` (`true` for 465, `false` for 587; empty = from the
+port), `SMTP_USER`, `SMTP_PASS` (Gmail: an App Password), `MAIL_FROM`,
+`APP_BASE_URL`. Check them with
+
+```sh
+npm --prefix server run mail:test -- you@example.com
+```
+
+which sends one test email with the same mailer and prints only `SENT` or
+`FAILED: <code>` (e.g. `EAUTH (535)`), never a setting's value. Without
+`SMTP_HOST`/`MAIL_FROM`/`APP_BASE_URL` the startup log says which names are
+missing, and only with `NODE_ENV=development` (set by `npm run dev`) the link
+is printed to the server console instead; never in production. Tests never
+send mail (a fake transport captures it).
 
 ### Reports (PDF)
 

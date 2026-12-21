@@ -83,7 +83,8 @@ export function createPasswordResetRouter(limits: PasswordResetLimits = DEFAULT_
     const body = (req.body ?? {}) as Record<string, unknown>
     const email = normalizeEmail(body.email)
     if (!email) throw new HttpError(400, 'Enter a valid email address', 'VALIDATION', { email: 'invalidEmail' })
-    const language: MailLanguage = body.language === 'th' ? 'th' : 'en'
+    // The email's language: the one selected in the app, or both (EN + TH) when the request does not say.
+    const language: MailLanguage | null = body.language === 'th' || body.language === 'en' ? body.language : null
 
     const { rows } = await appPool.query<{ user_id: number; email: string }>('select user_id, email from app.users where lower(email) = $1', [email])
     const user = rows[0]
