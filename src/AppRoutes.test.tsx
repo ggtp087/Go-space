@@ -94,7 +94,7 @@ describe('top navigation', () => {
   })
 })
 
-describe.each([['/dss'], ['/reports'], ['/dss/subdistrict/102401']])('%s when signed out', (path) => {
+describe.each([['/dss'], ['/reports'], ['/reports/print?scope=bangkok&code=bangkok&year=2025&lang=en'], ['/dss/subdistrict/102401']])('%s when signed out', (path) => {
   it('redirects to /login with the return path', async () => {
     stubApi(false)
     renderAt(path)
@@ -166,16 +166,21 @@ describe('/dss when signed in', () => {
 })
 
 describe('/reports when signed in', () => {
-  it('renders the page shell with the in-development state (EN + TH)', async () => {
+  it('shows the report form and the preview of the print page (EN + TH)', async () => {
     stubApi(true)
     renderAt('/reports')
     expect(await screen.findByRole('heading', { level: 1, name: 'Reports' })).toBeTruthy()
     expect(screen.getByText('Create a PDF summary of a sub-district, district or Bangkok for a selected year')).toBeTruthy()
-    expect(within(screen.getByRole('status')).getByText('In development')).toBeTruthy()
+    const form = screen.getByRole('form', { name: 'Create a report' })
+    expect(within(form).getByLabelText('Report for')).toBeTruthy()
+    expect((within(form).getByLabelText('Year') as HTMLSelectElement).value).toBe('2025')
+    expect(within(form).getByRole('button', { name: 'Download PDF' })).toBeTruthy()
+    // Nothing chosen elsewhere in the app: Bangkok, in the app's language.
+    expect(screen.getByTitle('Preview of the report').getAttribute('src')).toBe('/reports/print?scope=bangkok&code=bangkok&year=2025&lang=en')
     cleanup()
     renderAt('/reports', 'th')
     expect(await screen.findByRole('heading', { level: 1, name: 'สร้างรายงาน' })).toBeTruthy()
-    expect(screen.getByText('สร้างสรุปผลเป็น PDF ของแขวง เขต หรือกรุงเทพฯ ตามปีที่เลือก')).toBeTruthy()
-    expect(within(screen.getByRole('status')).getByText('อยู่ระหว่างพัฒนา')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'ดาวน์โหลด PDF' })).toBeTruthy()
+    expect(screen.getByTitle('ตัวอย่างรายงาน').getAttribute('src')).toBe('/reports/print?scope=bangkok&code=bangkok&year=2025&lang=th')
   })
 })

@@ -149,6 +149,7 @@ export type ActivityAction =
   | 'password_change'
   | 'password_reset_requested'
   | 'password_reset_completed'
+  | 'report_pdf'
 
 /**
  * user_id when the user is known; attempted_email only when the email matches

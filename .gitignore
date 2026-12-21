@@ -31,3 +31,6 @@ dist-ssr
 server/.env
 server/dist
 __pycache__/
+
+# Headless Chromium for PDF reports (npm --prefix server run browsers:install)
+server/.playwright/

@@ -59,10 +59,10 @@ const recommendCache = createResourceCache((key) =>
     : apiGet<RecommendationsResponse>('dss/recommendations', { scope: 'subdistrict', subdistrict: key.slice('subdistrict:'.length) }),
 )
 
-/** Citywide top 20 (no code) or one sub-district's top 5. */
-export function useRecommendations(subdistrictCode?: string): ResourceState<RecommendationsResponse> & { retry: () => void } {
+/** Citywide top 20 (no code) or one sub-district's top 5; enabled = false requests nothing (stays idle). */
+export function useRecommendations(subdistrictCode?: string, enabled = true): ResourceState<RecommendationsResponse> & { retry: () => void } {
   const key = subdistrictCode ? `subdistrict:${subdistrictCode}` : 'citywide'
-  const state = useResource(recommendCache, key)
+  const state = useResource(recommendCache, enabled ? key : null)
   return { ...state, retry: () => recommendCache.ensure(key) }
 }
 

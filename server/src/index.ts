@@ -10,6 +10,7 @@ const { pool } = await import('./db.js')
 const { verifyOpsTypes } = await import('./opsTypes.js')
 const { loadYears } = await import('./years.js')
 const { describeMailMode } = await import('./mailer.js')
+const { PlaywrightReportRenderer } = await import('./report/renderer.js')
 
 const port = Number(process.env.PORT ?? 3001)
 
@@ -23,9 +24,11 @@ try {
 }
 console.info(describeMailMode())
 
-const server = createApp().listen(port, () => console.info(`[api] listening on http://localhost:${port}`))
+const reportRenderer = new PlaywrightReportRenderer()
+const server = createApp({ reportRenderer }).listen(port, () => console.info(`[api] listening on http://localhost:${port}`))
 
 function shutdown() {
+  void reportRenderer.close()
   server.close(() => void pool.end().then(() => process.exit(0)))
 }
 process.on('SIGINT', shutdown)

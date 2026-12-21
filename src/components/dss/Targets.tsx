@@ -20,10 +20,8 @@ import { useSessionEndedOn401 } from '../../data/useSessionEndedOn401'
 import { formatYear } from '../../i18n/formatYear'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { formatPct, PCT_DECIMALS } from '../../lib/format'
+import { formatTarget, targetPathSteps, targetPathSummary } from './dssText'
 
-function formatTarget(value: number): string {
-  return formatPct(value, Number.isInteger(value) ? 0 : 1)
-}
 
 /** The user's access target (0-100, kept in the URL). Applies when the typed value is valid. */
 export function TargetInput({ value, onChange }: { value: number; onChange: (value: number) => void }) {
@@ -151,18 +149,8 @@ export function TargetPath({ data }: { data: TargetsResponse }) {
       </p>
     )
   } else {
-    const pct = formatPct(path.reached_access_pct, PCT_DECIMALS.access_pct)
-    const target = formatTarget(data.target_pct)
-    let summary: string
-    if (path.sites_needed === 0) summary = t.dss.tgPathAlready
-    else if (path.sites_available === 0) summary = t.dss.tgPathNoSites
-    else if (path.reached)
-      summary = (path.sites_needed === 1 ? t.dss.tgPathReachedOne : t.dss.tgPathReachedMany)
-        .replace('{count}', String(path.sites_needed))
-        .replace('{pct}', pct)
-        .replace('{target}', target)
-    else summary = (path.sites_available === 1 ? t.dss.tgPathShortOne : t.dss.tgPathShortMany).replace('{count}', String(path.sites_available)).replace('{pct}', pct)
-    const shown = path.sites_needed === 0 ? [] : path.reached ? path.sites.slice(0, path.sites_needed ?? 0) : path.sites
+    const summary = targetPathSummary(path, data.target_pct, t)
+    const shown = targetPathSteps(path)
     body = (
       <>
         <p className={`text-[13.5px] font-semibold ${path.reached ? 'text-green-700' : 'text-ink'}`} data-path-summary>

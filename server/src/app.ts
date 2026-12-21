@@ -8,10 +8,19 @@ import { createPasswordResetRouter, type PasswordResetLimits } from './routes/pa
 import { layersRouter } from './routes/layers.js'
 import { opsRouter } from './routes/ops.js'
 import { resultsRouter } from './routes/results.js'
+import { createReportsRouter, type ReportLimits } from './routes/reports.js'
+import { PlaywrightReportRenderer, type ReportRenderer } from './report/renderer.js'
 import { HttpError } from './validate.js'
 
-/** The Express app. Tests may pass lower password-reset rate limits. */
-export function createApp(options: { passwordResetLimits?: PasswordResetLimits } = {}) {
+export type AppOptions = {
+  passwordResetLimits?: PasswordResetLimits
+  /** The PDF renderer (default: headless Chromium); tests pass a stub. */
+  reportRenderer?: ReportRenderer
+  reportLimits?: ReportLimits
+}
+
+/** The Express app. Tests may pass lower rate limits and a stub report renderer. */
+export function createApp(options: AppOptions = {}) {
   const app = express()
   app.disable('x-powered-by')
   // GeoJSON compresses ~5–10×; the zoomed-in layers are the main beneficiaries.
@@ -19,7 +28,7 @@ export function createApp(options: { passwordResetLimits?: PasswordResetLimits }
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())
 
-  app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, dssRouter, createAuthRouter(), createPasswordResetRouter(options.passwordResetLimits))
+  app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, dssRouter, createAuthRouter(), createPasswordResetRouter(options.passwordResetLimits), createReportsRouter(options.reportRenderer ?? new PlaywrightReportRenderer(), options.reportLimits))
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' })

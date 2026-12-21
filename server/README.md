@@ -19,6 +19,7 @@ Two connection pools:
 cp server/.env.example server/.env   # first time only; set JWT_SECRET (see below)
 npm install                          # client dependencies (repo root)
 npm --prefix server install          # server dependencies
+npm --prefix server run browsers:install  # headless Chromium for PDF reports (≈213 MB, into server/.playwright)
 npm --prefix server run migrate      # schema app migrations (idempotent)
 npm run dev                          # API on :3001 + web app on :5173
 ```
@@ -96,9 +97,34 @@ expires the older unused ones). Email settings in `server/.env`: `SMTP_HOST`,
 `NODE_ENV=development` (set by `npm run dev`), the link is printed to the
 server console instead, and the startup log says so; never in production.
 
+### Reports (PDF)
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/reports/aggregates?area=&year=` | signed in; the report's area figures: Gap Grid classes summed over the area, people without access, and the change from the previous year split into OPS and population (summed people of `dss_access_change`, access recomputed from the sums; a sub-district gives the same split as `/api/dss/change`); for a district in 2025, each sub-district's first recommended site |
+| `POST /api/reports/pdf` | signed in; body `{ scope: subdistrict\|district\|bangkok, code, year, lang: en\|th }` (Bangkok's code is `bangkok`); returns `application/pdf` named `GO-SPAce_<scope>_<code>_<year>_<lang>.pdf`; 429 `RATE_LIMITED` after 5 per minute or 30 per hour per user; 503 `BUSY` while 2 reports are rendering; 504 after 45 s |
+
+The PDF is the web app's print route (`/reports/print?scope=&code=&year=&lang=`,
+also the `/reports` preview) rendered by headless Chromium (`playwright-core`;
+the browser is installed by `npm --prefix server run browsers:install` into
+`server/.playwright`, gitignored). The page runs at an origin that never
+resolves (`http://report.gospace.invalid`), and the renderer answers every
+request itself (`src/report/requestPolicy.ts`): `GET /api/*` is forwarded to
+this API with the requesting user's session cookie, added on the server (the
+page never holds it, and `/api/auth/*` other than `/api/auth/me` is refused);
+the app's files come from the built `dist/` (or, in development, the Vite
+server: `REPORT_WEB_ORIGIN`, default `http://localhost:5173` when
+`NODE_ENV=development`); every other request (other hosts, non-GET) is
+aborted. No token is created or stored. One shared browser, launched on first
+use and closed after 5 idle minutes; a fresh context per report. Each report
+writes one `app.user_activity_logs` row (`report_pdf`, user id only).
+
 Tests: `npm --prefix server test` (Vitest + supertest, against the local
 database; each test file creates `gospace-test-…@example.test` accounts and
-deletes them and their log rows afterwards).
+deletes them and their log rows afterwards). `test/reportPdf.test.ts` renders
+real PDFs from `dist/` (run `npm run build` first) and is skipped, with the
+reason, when the browser or the build is missing; `REPORT_PDF_OUT=<dir>` keeps
+the PDFs.
 
 Bad parameters (year not an integer or not an analysis year, unknown level
 or type, malformed bbox) return 400 with a message. `bbox` is

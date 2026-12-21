@@ -57,6 +57,7 @@ function resolveStrings(language: Language): Strings {
     },
     dss: { ...en.dss, ...th.dss },
     compare: { ...en.compare, ...th.compare },
+    reports: { ...en.reports, ...th.reports },
     info: {
       ...en.info,
       ...th.info,
@@ -101,5 +102,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     () => ({ language, setLanguage, t: resolveStrings(language) }),
     [language],
   )
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
+}
+
+/**
+ * A fixed language for its children, whatever the app's own setting — the
+ * PDF report renders in the language chosen for the report. Changing the
+ * language inside it does nothing.
+ */
+export function FixedLanguageProvider({ language, children }: { language: Language; children: ReactNode }) {
+  const value = useMemo<LanguageContextValue>(() => ({ language, setLanguage: () => undefined, t: resolveStrings(language) }), [language])
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }

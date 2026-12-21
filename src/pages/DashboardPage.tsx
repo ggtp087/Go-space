@@ -14,6 +14,7 @@ import { DataStateNotice } from '../components/ui/DataStateNotice'
 import { WidgetInfo, type WidgetInfoId } from '../components/ui/WidgetInfo'
 import { formatKpiValue, KPI_GROUPS, kpiGroupLabel, kpiHeading, kpiTone, type KpiId } from '../data/kpiMetrics'
 import { getEquationInputs, type EquationInputs } from '../data/equationInputs'
+import { kpiDelta, type KpiDeltaKind } from '../data/kpiDelta'
 import { DeltaBarChart } from '../components/dashboard/DeltaBarChart'
 import { KPI_ICONS } from '../components/dashboard/kpiIcons'
 import { RankingBarChart } from '../components/dashboard/RankingBarChart'
@@ -21,7 +22,7 @@ import { Sparkline } from '../components/dashboard/Sparkline'
 import { TrendChart, type TrendChartPoint } from '../components/dashboard/TrendChart'
 import { computeCountAxis, computeTrendYAxis } from '../components/dashboard/trendAxis'
 import { formatYear } from '../i18n/formatYear'
-import { formatAreaAuto, formatAreaSqKm } from '../i18n/formatArea'
+import { formatAreaSqKm } from '../i18n/formatArea'
 import { pluralize } from '../i18n/plural'
 import type { Language } from '../i18n/LanguageContext'
 import { useLanguage } from '../i18n/LanguageContext'
@@ -29,7 +30,7 @@ import type { Strings } from '../i18n/strings'
 import { useYear } from '../state/YearContext'
 import { useArea } from '../state/AreaContext'
 import { accessibilityColor, getAccessibilityBrackets } from '../data/accessibility'
-import { formatPct, formatPctNumber, PCT_DECIMALS, shownPctChange } from '../lib/format'
+import { formatPct, formatPctNumber, PCT_DECIMALS } from '../lib/format'
 import type { Year } from '../data/years'
 import { BANGKOK_AREA_ID, getAllSubDistrictOptions, getAreaMeta, getAreaRow, getChildAreaRows, getDistrictOptions, getMetricSeries, totalOpsCount, type AreaRow } from '../data/results'
 
@@ -85,18 +86,13 @@ function buildKpiRows(inputs: EquationInputs, year: Year, t: Strings, language: 
   }))
 }
 
-/** An area as formatAreaAuto shows it, back in m²: whole m² below 0.01 km², otherwise 0.01 km² (10,000 m²) steps. */
-function shownAreaSqm(sqm: number): number {
-  return Math.abs(sqm) < 10_000 ? Math.round(sqm) : Math.round(sqm / 10_000) * 10_000
-}
-
 /**
  * The KPI card footer: an arrow + "+N <unit> from <year>" sentence in one
  * neutral color on every tile — the arrow gives the direction without
  * judging it (direction colors stay on the yearly trend line chart).
  */
 function kpiDeltaFooter(
-  kind: 'pp' | 'people' | 'places' | 'area',
+  kind: KpiDeltaKind,
   current: number,
   previous: number,
   previousYear: Year,
@@ -105,40 +101,10 @@ function kpiDeltaFooter(
   /** 'pp' only: display precision (PCT_DECIMALS). */
   decimals = 1,
 ): ReactNode {
-  // The difference of the two values as shown (each rounded to its display
-  // precision first), so the badge always matches the tiles: 31.3% → 31.4%
-  // reads +0.1, and 0.79% → 0.79% reads "no change".
-  const delta =
-    kind === 'pp'
-      ? shownPctChange(current, previous, decimals)
-      : kind === 'area'
-        ? shownAreaSqm(current) - shownAreaSqm(previous)
-        : Math.round(current) - Math.round(previous)
-  const isUp = delta > 0
-  const isDown = delta < 0
-  const arrow = isUp ? '▲' : isDown ? '▼' : '–'
-  // One neutral color on every tile: the arrow gives the direction, without
-  // judging it (direction colors are kept for the yearly trend line chart).
-  const colorClass = arrow === '–' ? 'text-slate' : 'font-semibold text-slate'
-
-  if (arrow === '–') {
-    return <span className={colorClass}>{t.dashboard.trend.noChange}</span>
-  }
-
-  // Area: m², rounded above, shown like the tile (km², or m² below 0.01 km²).
-  const absText = kind === 'pp' ? Math.abs(delta).toFixed(decimals) : kind === 'area' ? formatAreaAuto(Math.abs(delta), language) : Math.abs(delta).toLocaleString()
-  const signedText = `${delta > 0 ? '+' : '−'}${absText}`
-  const template =
-    kind === 'pp'
-      ? t.dashboard.kpi.deltaPercentagePoints
-      : kind === 'area'
-        ? t.dashboard.kpi.deltaArea
-        : kind === 'people'
-          ? pluralize(delta, t.dashboard.kpi.deltaPeopleSingular, t.dashboard.kpi.deltaPeople)
-          : pluralize(delta, t.dashboard.kpi.deltaPlacesSingular, t.dashboard.kpi.deltaPlaces)
-  const text = template.replace('{delta}', signedText).replace('{year}', formatYear(previousYear, language))
+  const { arrow, text } = kpiDelta(kind, current, previous, previousYear, t, language, decimals)
+  if (arrow === '–') return <span className="text-slate">{text}</span>
   return (
-    <span className={colorClass}>
+    <span className="font-semibold text-slate">
       {arrow} {text}
     </span>
   )

@@ -12,6 +12,7 @@ import { ComparePage } from './pages/ComparePage'
 import { DssPage } from './pages/DssPage'
 import { DssSubdistrictPage } from './pages/DssSubdistrictPage'
 import { ReportsPage } from './pages/ReportsPage'
+import { ReportPrintPage } from './pages/ReportPrintPage'
 import { AccountSettingsPage } from './pages/AccountSettingsPage'
 
 /** Every route of the app (rendered inside App's BrowserRouter; tests use a MemoryRouter). */
@@ -26,6 +27,16 @@ export function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
+
+      {/* The A4 report alone (no app shell): rendered to PDF on the server, and the /reports preview. */}
+      <Route
+        path="/reports/print"
+        element={
+          <RequireAuth>
+            <ReportPrintPage />
+          </RequireAuth>
+        }
+      />
 
       {/* Every page of the app needs a session; only the sign-in flows above are public. */}
       <Route
