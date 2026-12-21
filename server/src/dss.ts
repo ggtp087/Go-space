@@ -84,3 +84,23 @@ export function pathToTarget(accessPct: number, sites: readonly PathSite[], targ
 export function isValidTargetText(raw: string): boolean {
   return /^\d{1,3}(\.\d)?$/.test(raw) && Number(raw) <= 100
 }
+
+// DSS function 5 — unserved people rising / what changed since last year.
+// Pre-computed split in spatial.dss_access_change (precompute/dss/access_change.py).
+//   alert: people without access, as whole people, rose by >= UNSERVED_RISE_ALERT
+//          from the previous year (researcher-defined, not an official criterion;
+//          the same value as precompute/dss/change_rules.py)
+//   2022:  OPS without a known opening year were given 2022, so that year's OPS
+//          effect also holds spaces that opened earlier.
+
+export const UNSERVED_RISE_ALERT = 500
+export const UNKNOWN_OPENING_YEAR = 2022
+
+/** The rise as shown: whole people now minus whole people before. */
+export function unservedRise(peopleWithoutPrev: number, peopleWithoutNow: number): number {
+  return Math.round(peopleWithoutNow) - Math.round(peopleWithoutPrev)
+}
+
+export function isUnservedAlert(peopleWithoutPrev: number, peopleWithoutNow: number): boolean {
+  return unservedRise(peopleWithoutPrev, peopleWithoutNow) >= UNSERVED_RISE_ALERT
+}

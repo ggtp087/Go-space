@@ -6,6 +6,7 @@ import { GapGridMap } from '../components/dss/GapGridMap'
 import { GapLegend } from '../components/dss/GapLegend'
 import { SubdistrictRecommendations } from '../components/dss/RecommendSections'
 import { SubdistrictTargets } from '../components/dss/Targets'
+import { ChangeBlock } from '../components/dss/Change'
 import { Button } from '../components/ui/Button'
 import { useGapGrid } from '../data/dssGap'
 import { districtName, subdistrictName, useDssPriority } from '../data/dss'
@@ -16,7 +17,7 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { formatPct, PCT_DECIMALS } from '../lib/format'
 import { useYear } from '../state/YearContext'
 
-/** /dss/subdistrict/:code — the sub-district's priority numbers (function 1) and its walking-distance gap grid (function 2) and its recommended sites for new open public space (function 3, 2025) and its gap to targets (function 4). */
+/** /dss/subdistrict/:code — the sub-district's priority numbers (function 1) and its walking-distance gap grid (function 2) and its recommended sites for new open public space (function 3, 2025) its gap to targets (function 4) and what changed since last year (function 5). */
 export function DssSubdistrictPage() {
   const { code = '' } = useParams()
   const { t, language } = useLanguage()
@@ -90,6 +91,7 @@ export function DssSubdistrictPage() {
         <p className="mt-4 rounded-lg border border-dashed border-line-2 p-3 text-[12.5px] text-slate">{t.dss.detailComingSoon}</p>
       </Card>
 
+      <ChangeBlock year={year} code={row.subdistrict_code} />
       <GapGridSection year={year} code={row.subdistrict_code} name={subdistrictName(row, language)} />
       <SubdistrictRecommendations code={row.subdistrict_code} name={subdistrictName(row, language)} />
       <SubdistrictTargets year={year} code={row.subdistrict_code} name={subdistrictName(row, language)} />

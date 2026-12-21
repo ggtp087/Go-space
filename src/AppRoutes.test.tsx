@@ -12,6 +12,7 @@ import { DSS_FIXTURE } from './data/dssFixture.test-data'
 import { GAP_FIXTURE } from './data/dssGapFixture.test-data'
 import { CITY_FIXTURE, SUBDISTRICT_FIXTURE } from './data/dssRecommendFixture.test-data'
 import { TARGETS_BANGKOK_FIXTURE, TARGETS_SUBDISTRICT_FIXTURE } from './data/dssTargetsFixture.test-data'
+import { ALERTS_FIXTURE, CHANGE_FIXTURE } from './data/dssChangeFixture.test-data'
 
 const USER: ApiUser = {
   user_id: 1,
@@ -32,6 +33,8 @@ function stubApi(signedIn: boolean) {
       const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
       if (url.startsWith('/api/auth/me')) return signedIn ? json(200, { user: USER }) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/gap-grid')) return signedIn ? json(200, GAP_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
+      if (url.startsWith('/api/dss/alerts')) return signedIn ? json(200, ALERTS_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
+      if (url.startsWith('/api/dss/change')) return signedIn ? json(200, CHANGE_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/targets'))
         return signedIn ? json(200, url.includes('area=bangkok') ? TARGETS_BANGKOK_FIXTURE : TARGETS_SUBDISTRICT_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/recommendations'))
@@ -131,6 +134,8 @@ describe('/dss when signed in', () => {
     // DSS function 3: the sub-district's recommended sites
     expect(await screen.findByRole('heading', { name: 'Recommended sites for new open public space' })).toBeTruthy()
     expect(document.querySelector('[data-rec-table="subdistrict"] [data-rank="1"] [data-rec-people]')!.textContent).toBe('+3,000 people')
+    // DSS function 5: what changed since last year
+    expect(await screen.findByRole('heading', { name: 'What changed since last year' })).toBeTruthy()
     // DSS function 4: the Targets card with the path
     expect(await screen.findByRole('heading', { name: 'Targets' })).toBeTruthy()
     expect((await screen.findByText('2 sites reach 46.0%; more sites are needed.')).hasAttribute('data-path-summary')).toBe(true)
@@ -142,6 +147,13 @@ describe('/dss when signed in', () => {
     expect(await screen.findByRole('button', { name: 'Furthest from target', pressed: true })).toBeTruthy()
     expect(((await screen.findByLabelText('Access target (%)')) as HTMLInputElement).value).toBe('40')
     expect(await screen.findByRole('heading', { name: 'Sub-districts by people still needed to reach the target' })).toBeTruthy()
+  })
+
+  it('opens the "Unserved people rising" tab from the URL', async () => {
+    stubApi(true)
+    renderAt('/dss?tab=alerts')
+    expect(await screen.findByRole('button', { name: 'Unserved people rising', pressed: true })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sub-districts where people without access rose by 500 or more' })).toBeTruthy()
   })
 
   it('uses the Green Bangkok 2030 default of 50% when the URL has no target', async () => {

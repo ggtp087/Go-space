@@ -4,16 +4,20 @@ import { query } from '../db.js'
 import {
   DEFAULT_ACCESS_TARGET_PCT,
   GREEN_BANGKOK_SQM_PER_PERSON,
+  isUnservedAlert,
   isValidTargetText,
   LOW_ACCESS_BELOW_PCT,
   pathToTarget,
   priorityLabel,
   targetMeasures,
+  UNKNOWN_OPENING_YEAR,
+  UNSERVED_RISE_ALERT,
+  unservedRise,
   WALK_800_M,
   type PriorityLabel,
 } from '../dss.js'
 import { badRequest, HttpError, parseAreaCode, parseEnum, parseInteger } from '../validate.js'
-import { DEFAULT_YEAR } from '../yearRange.js'
+import { DEFAULT_YEAR, MIN_YEAR } from '../yearRange.js'
 import { resolveYear } from '../years.js'
 
 export const dssRouter = Router()
@@ -522,4 +526,104 @@ dssRouter.get('/dss/targets', requireAuth, async (req, res) => {
     path,
     subdistricts,
   })
+})
+
+// --- DSS function 5: unserved people rising / what changed since last year ---
+// Pre-computed by precompute/dss/access_change.py into spatial.dss_access_change;
+// the alert rule is applied here, so the threshold can change without a re-run.
+
+type ChangeDbRow = {
+  subdistrict_code: string
+  subdistrict_name_en: string
+  subdistrict_name_th: string
+  district_code: string
+  district_name_en: string
+  district_name_th: string
+  total_population_prev: number
+  total_population_now: number
+  people_without_prev: number
+  people_without_counterfactual: number
+  people_without_now: number
+  access_prev: number
+  access_counterfactual: number
+  access_now: number
+  effect_ops: number
+  effect_population: number
+  effect_ops_people: number
+  effect_population_people: number
+}
+
+const CHANGE_SQL = `
+  select s.subdistrict_code, s.subdistrict_name_en, s.subdistrict_name_th,
+         d.district_code, d.district_name_en, d.district_name_th,
+         c.total_population_prev, c.total_population_now, c.people_without_prev, c.people_without_counterfactual,
+         c.people_without_now, c.access_prev, c.access_counterfactual, c.access_now,
+         c.effect_ops, c.effect_population, c.effect_ops_people, c.effect_population_people
+    from spatial.dss_access_change c
+    join spatial.subdistricts s on s.subdistrict_id = c.subdistrict_id
+    join spatial.districts d on d.district_id = s.district_id
+   where c.analysis_id = $1`
+
+function changeRow(row: ChangeDbRow) {
+  return { ...row, rise: unservedRise(row.people_without_prev, row.people_without_now), alert: isUnservedAlert(row.people_without_prev, row.people_without_now) }
+}
+
+function changeMeta(year: number) {
+  return {
+    year,
+    previous_year: year > MIN_YEAR ? year - 1 : null,
+    threshold_people: UNSERVED_RISE_ALERT,
+    unknown_opening_year_note: year === UNKNOWN_OPENING_YEAR,
+  }
+}
+
+async function requireChangeComputed(analysisId: number, year: number) {
+  const [row] = await query<{ n: number }>('dss change check', 'select count(*)::int as n from spatial.dss_access_change where analysis_id = $1', [analysisId])
+  if (!row || row.n === 0) throw new HttpError(500, `Access change not computed for ${year} (run precompute/dss/access_change.py)`)
+}
+
+/**
+ * GET /api/dss/alerts?year= — signed in only.
+ * Sub-districts whose people without access (whole people) rose by at least
+ * threshold_people from the previous year, largest rise first, with the
+ * inputs of the cause sentence. The first year has no previous year.
+ */
+dssRouter.get('/dss/alerts', requireAuth, async (req, res) => {
+  const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
+  const info = await resolveYear(year)
+  if (year <= MIN_YEAR) {
+    res.json({ ...changeMeta(year), alerts: [] })
+    return
+  }
+  await requireChangeComputed(info.analysis_id, year)
+  const rows = await query<ChangeDbRow>('dss alerts', CHANGE_SQL, [info.analysis_id])
+  const alerts = rows
+    .map(changeRow)
+    .filter((row) => row.alert)
+    .sort((a, b) => b.rise - a.rise || a.subdistrict_code.localeCompare(b.subdistrict_code))
+  res.json({ ...changeMeta(year), alerts })
+})
+
+/**
+ * GET /api/dss/change?year=&subdistrict= — signed in only.
+ * One sub-district's change from the previous year, split into the effect
+ * of OPS changes and of population changes (points and people), and whether
+ * it is alerted. change is null for the first year.
+ */
+dssRouter.get('/dss/change', requireAuth, async (req, res) => {
+  const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
+  if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required')
+  const code = parseAreaCode(req.query.subdistrict, 'subdistrict')
+  if (!/^\d{6}$/.test(code)) throw badRequest('subdistrict must be a 6-digit sub-district code')
+  const info = await resolveYear(year)
+  const [area] = await query<{ subdistrict_id: number }>('dss change area', 'select subdistrict_id from spatial.subdistricts where subdistrict_code = $1', [code])
+  if (!area) throw new HttpError(404, `Unknown sub-district ${code}`)
+  if (year <= MIN_YEAR) {
+    res.json({ ...changeMeta(year), change: null })
+    return
+  }
+  await requireChangeComputed(info.analysis_id, year)
+  const [row] = await query<ChangeDbRow>('dss change', `${CHANGE_SQL} and c.subdistrict_id = $2`, [info.analysis_id, area.subdistrict_id])
+  if (!row) throw new HttpError(500, `Data integrity: no access change for ${code} in ${year}`)
+  res.json({ ...changeMeta(year), change: changeRow(row) })
 })
