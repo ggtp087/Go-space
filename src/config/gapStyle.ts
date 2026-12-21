@@ -33,3 +33,21 @@ export function getGapServiceAreaStyle(): PathOptions {
 export function getGapBoundaryStyle(): PathOptions {
   return { fill: false, color: '#374151', weight: 2, interactive: false }
 }
+
+// Recommended sites (DSS function 3): indigo, so they stand apart from the
+// yellow -> maroon distance ramp and the green existing service area.
+export const REC_SITE_COLOR = '#4338CA'
+
+/** A recommended site's 400 m walk: indigo outline over a white casing, so it reads over the dark distance classes. */
+export function getRecServiceAreaStyle(): PathOptions {
+  return { fill: true, fillColor: REC_SITE_COLOR, fillOpacity: 0.18, color: REC_SITE_COLOR, weight: 2.25, opacity: 1, interactive: false }
+}
+
+export function getRecServiceAreaCasingStyle(): PathOptions {
+  return { fill: false, color: '#FFFFFF', weight: 5, opacity: 0.95, interactive: false }
+}
+
+/** Citywide map background: every sub-district, thin and light. */
+export function getRecSubdistrictStyle(): PathOptions {
+  return { fill: true, fillColor: '#F8FAFC', fillOpacity: 1, color: '#CBD5E1', weight: 0.6, interactive: false }
+}

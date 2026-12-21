@@ -140,7 +140,12 @@ Same environment as the Gap Grid (see above):
 PYTHONHOME=~/.cache/gospace-qgis-python "$QGIS/MacOS/python3.12" -s -P precompute/dss/recommend.py
 ```
 
-RUNTIME_PLACEHOLDER
+Runtime: about 7 minutes on the development Mac — 11 s for the road graph,
+about 6 minutes for the service areas and first-round gains of all 20,568
+candidate nodes, under 10 s for the 139 greedy lists. 677 rows (20 citywide
++ 657 for the 138 sub-districts with critical cells; a list is shorter than 5
+when the sub-district has fewer candidates that still gain anyone), about
+3 MB. A re-run gives the same sites (gains equal to 1e-10 people).
 
 ### Tests
 

@@ -10,6 +10,7 @@ import type { ApiUser } from './data/api/client'
 import { YearContext } from './state/YearContext'
 import { DSS_FIXTURE } from './data/dssFixture.test-data'
 import { GAP_FIXTURE } from './data/dssGapFixture.test-data'
+import { CITY_FIXTURE, SUBDISTRICT_FIXTURE } from './data/dssRecommendFixture.test-data'
 
 const USER: ApiUser = {
   user_id: 1,
@@ -30,6 +31,8 @@ function stubApi(signedIn: boolean) {
       const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
       if (url.startsWith('/api/auth/me')) return signedIn ? json(200, { user: USER }) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/gap-grid')) return signedIn ? json(200, GAP_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
+      if (url.startsWith('/api/dss/recommendations'))
+        return signedIn ? json(200, url.includes('scope=subdistrict') ? SUBDISTRICT_FIXTURE : CITY_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/priority')) return signedIn ? json(200, DSS_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       return json(200, [])
     }),
@@ -122,6 +125,9 @@ describe('/dss when signed in', () => {
     // DSS function 2: the gap grid section with its legend
     expect(await screen.findByRole('heading', { name: 'Walking distance to the nearest open public space' })).toBeTruthy()
     expect((await screen.findByText('Up to 600 m')).closest('[data-gap-class]')!.textContent).toBe('Up to 600 m1,718 people')
+    // DSS function 3: the sub-district's recommended sites
+    expect(await screen.findByRole('heading', { name: 'Recommended sites for new open public space' })).toBeTruthy()
+    expect(document.querySelector('[data-rec-table="subdistrict"] [data-rank="1"] [data-rec-people]')!.textContent).toBe('+3,000 people')
   })
 })
 

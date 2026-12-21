@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { requireAuth } from '../auth.js'
 import { query } from '../db.js'
 import { LOW_ACCESS_BELOW_PCT, priorityLabel, type PriorityLabel } from '../dss.js'
-import { badRequest, HttpError, parseAreaCode, parseInteger } from '../validate.js'
+import { badRequest, HttpError, parseAreaCode, parseEnum, parseInteger } from '../validate.js'
 import { DEFAULT_YEAR } from '../yearRange.js'
 import { resolveYear } from '../years.js'
 
@@ -237,6 +237,152 @@ dssRouter.get('/dss/gap-grid', requireAuth, async (req, res) => {
           critical: cell.is_critical,
         },
       })),
+    },
+  })
+})
+
+// --- DSS function 3: recommended sites for new open public space ------------
+// Pre-computed by precompute/dss/recommend.py into spatial.dss_recommendations
+// (2025 only); this endpoint only reads it.
+
+/** The only year with recommendations. */
+export const RECOMMEND_YEAR = 2025
+export const RECOMMEND_SCOPES = ['citywide', 'subdistrict'] as const
+const RECOMMEND_SERVICE_AREA_SIMPLIFY_M = 2
+
+type RecommendationRow = {
+  rank: number
+  subdistrict_code: string
+  subdistrict_name_en: string
+  subdistrict_name_th: string
+  district_code: string
+  district_name_en: string
+  district_name_th: string
+  access_pct: number
+  share_ops_pct: number
+  lon: number
+  lat: number
+  snap_m: number
+  people_gained: number
+  people_gained_subdistrict: number
+  subdistrict_access_before: number
+  subdistrict_access_after: number
+  bangkok_access_before: number
+  bangkok_access_after: number
+  share_before: number
+  share_after: number
+  assumed_area_sqm: number
+  service_area: unknown
+}
+
+/**
+ * GET /api/dss/recommendations?scope=citywide|subdistrict&subdistrict= — signed in only.
+ * Recommended sites for new open public space in 2025, in greedy order:
+ * the citywide top 20, or the top 5 of one sub-district (6-digit code).
+ * Before -> after figures are cumulative within the list (if built in this
+ * order). Each site carries its sub-district's function 1 label. A
+ * sub-district without critical cells has no sites (critical_cells: 0).
+ */
+dssRouter.get('/dss/recommendations', requireAuth, async (req, res) => {
+  const scope = parseEnum(req.query.scope, 'scope', RECOMMEND_SCOPES, 'citywide')
+  let code: string | null = null
+  if (scope === 'subdistrict') {
+    if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required when scope=subdistrict')
+    code = parseAreaCode(req.query.subdistrict, 'subdistrict')
+    if (!/^\d{6}$/.test(code)) throw badRequest('subdistrict must be a 6-digit sub-district code')
+  } else if (req.query.subdistrict !== undefined) {
+    throw badRequest('subdistrict is only used with scope=subdistrict')
+  }
+  const info = await resolveYear(RECOMMEND_YEAR)
+
+  type ScopeArea = { subdistrict_id: number; subdistrict_code: string; subdistrict_name_en: string; subdistrict_name_th: string }
+  let scopeArea: ScopeArea | null = null
+  if (code) {
+    const found = await query<ScopeArea>(
+      'dss recommend area',
+      'select subdistrict_id, subdistrict_code, subdistrict_name_en, subdistrict_name_th from spatial.subdistricts where subdistrict_code = $1',
+      [code],
+    )
+    scopeArea = found[0] ?? null
+    if (!scopeArea) throw new HttpError(404, `Unknown sub-district ${code}`)
+  }
+
+  const [[summary], [critical], rows] = await Promise.all([
+    query<{ lists: number; method: string | null; assumed_area_sqm: number | null; median_share_ops_pct: number; bangkok_access_pct: number }>(
+      'dss recommend summary',
+      `select (select count(*)::int from spatial.dss_recommendations where analysis_id = $1) as lists,
+              (select method from spatial.dss_recommendations where analysis_id = $1 limit 1) as method,
+              (select assumed_area_sqm from spatial.dss_recommendations where analysis_id = $1 limit 1) as assumed_area_sqm,
+              (select percentile_cont(0.5) within group (order by share_ops_pct) from spatial.assessment_results where assessment_id = $2)
+                as median_share_ops_pct,
+              (select sum(population_with_access) / nullif(sum(total_population), 0) * 100 from spatial.assessment_results where assessment_id = $2)
+                as bangkok_access_pct`,
+      [info.analysis_id, info.assessment_id],
+    ),
+    query<{ cells: number }>(
+      'dss recommend critical',
+      'select count(*)::int as cells from spatial.dss_gap_grid where analysis_id = $1 and is_critical and ($2::int is null or subdistrict_id = $2)',
+      [info.analysis_id, scopeArea?.subdistrict_id ?? null],
+    ),
+    query<RecommendationRow>(
+      'dss recommendations',
+      `select r.rank, s.subdistrict_code, s.subdistrict_name_en, s.subdistrict_name_th,
+              d.district_code, d.district_name_en, d.district_name_th, ar.access_pct, ar.share_ops_pct,
+              ST_X(ST_Transform(r.site_geom, 4326)) as lon, ST_Y(ST_Transform(r.site_geom, 4326)) as lat, r.snap_m,
+              r.people_gained, r.people_gained_subdistrict, r.subdistrict_access_before, r.subdistrict_access_after,
+              r.bangkok_access_before, r.bangkok_access_after, r.share_before, r.share_after, r.assumed_area_sqm,
+              ST_AsGeoJSON(ST_Transform(ST_SimplifyPreserveTopology(r.service_area_geom, ${RECOMMEND_SERVICE_AREA_SIMPLIFY_M}), 4326), 6)::json
+                as service_area
+         from spatial.dss_recommendations r
+         join spatial.subdistricts s on s.subdistrict_id = r.subdistrict_id
+         join spatial.districts d on d.district_id = s.district_id
+         join spatial.assessment_results ar on ar.assessment_id = $2 and ar.subdistrict_id = r.subdistrict_id
+        where r.analysis_id = $1 and r.scope = $3 and r.scope_subdistrict_id is not distinct from $4::int
+        order by r.rank`,
+      [info.analysis_id, info.assessment_id, scope, scopeArea?.subdistrict_id ?? null],
+    ),
+  ])
+  if (!summary || summary.lists === 0) throw new HttpError(500, `Recommendations not computed for ${RECOMMEND_YEAR} (run precompute/dss/recommend.py)`)
+  const median = summary.median_share_ops_pct
+
+  res.json({
+    year: RECOMMEND_YEAR,
+    scope,
+    subdistrict: scopeArea
+      ? { code: scopeArea.subdistrict_code, name_en: scopeArea.subdistrict_name_en, name_th: scopeArea.subdistrict_name_th }
+      : null,
+    critical_cells: critical.cells,
+    assumed_area_sqm: summary.assumed_area_sqm,
+    method: summary.method,
+    criteria: { low_access_below_pct: LOW_ACCESS_BELOW_PCT, median_share_ops_pct: median },
+    bangkok_access_pct: summary.bangkok_access_pct,
+    sites: rows.map((r) => ({
+      rank: r.rank,
+      subdistrict: {
+        code: r.subdistrict_code,
+        name_en: r.subdistrict_name_en,
+        name_th: r.subdistrict_name_th,
+        district_code: r.district_code,
+        district_name_en: r.district_name_en,
+        district_name_th: r.district_name_th,
+        access_pct: r.access_pct,
+        share_ops_pct: r.share_ops_pct,
+        label: priorityLabel(r.access_pct, r.share_ops_pct, median),
+      },
+      point: [r.lon, r.lat],
+      snap_m: r.snap_m,
+      people_gained: r.people_gained,
+      people_gained_subdistrict: r.people_gained_subdistrict,
+      subdistrict_access_before: r.subdistrict_access_before,
+      subdistrict_access_after: r.subdistrict_access_after,
+      bangkok_access_before: r.bangkok_access_before,
+      bangkok_access_after: r.bangkok_access_after,
+      share_before: r.share_before,
+      share_after: r.share_after,
+    })),
+    service_areas: {
+      type: 'FeatureCollection',
+      features: rows.map((r) => ({ type: 'Feature', geometry: r.service_area, properties: { rank: r.rank } })),
     },
   })
 })

@@ -6,6 +6,8 @@ import { Select } from '../components/ui/Select'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { YearSelect } from '../components/ui/YearSelect'
 import { DssInfo, LabelChip } from '../components/dss/DssParts'
+import { CityRecommendations } from '../components/dss/RecommendSections'
+import { RECOMMEND_YEAR } from '../data/dssRecommend'
 import { adviceText, labelText } from '../components/dss/dssText'
 import { DSS_LABEL_KEYS, districtName, subdistrictName, useDssPriority, type DssLabelKey, type DssPriorityResponse } from '../data/dss'
 import { formatCount } from '../data/opsCounts'
@@ -15,11 +17,12 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { formatPct, PCT_DECIMALS } from '../lib/format'
 import { useYear } from '../state/YearContext'
 
-type Tab = 'priority'
+type Tab = 'priority' | 'sites'
 
 /**
  * Decision Support. Function 1 ("Priority"): sub-districts ranked by people
  * without access, each with a rule-based cause label decided on the server.
+ * Function 3 ("Top 20 sites"): the citywide recommended sites (2025 only).
  */
 export function DssPage() {
   const { t, language } = useLanguage()
@@ -33,12 +36,27 @@ export function DssPage() {
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t.dss.tabsLabel}>
-          <SegmentedControl value={tab} onChange={(value) => setTab(value as Tab)} options={[{ value: 'priority', label: t.dss.tabPriority }]} fitContent />
+          <SegmentedControl
+            value={tab}
+            onChange={(value) => setTab(value as Tab)}
+            options={[
+              { value: 'priority', label: t.dss.tabPriority },
+              { value: 'sites', label: t.dss.tabSites },
+            ]}
+            fitContent
+          />
         </div>
-        <YearSelect years={years} value={year} onChange={setYear} formatOption={(y) => `${t.dss.yearPrefix} ${formatYear(y, language)}`} />
+        {tab === 'sites' ? (
+          <p className="text-[13px] font-semibold text-slate" data-rec-year>
+            {t.dss.recOnlyYear.replaceAll('{year}', formatYear(RECOMMEND_YEAR, language))}
+          </p>
+        ) : (
+          <YearSelect years={years} value={year} onChange={setYear} formatOption={(y) => `${t.dss.yearPrefix} ${formatYear(y, language)}`} />
+        )}
       </div>
 
       {tab === 'priority' && <PriorityTab year={year} />}
+      {tab === 'sites' && <CityRecommendations />}
     </div>
   )
 }

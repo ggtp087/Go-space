@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { GeoJSON, MapContainer, Pane } from 'react-leaflet'
 import type { LatLngBoundsExpression, Layer } from 'leaflet'
 import type { Feature, Geometry } from 'geojson'
@@ -13,9 +13,10 @@ import { useLanguage } from '../../i18n/LanguageContext'
  * The sub-district's cells outside the service area, filled by walking-distance
  * class; critical cells outlined; the merged 400 m service area (dashed) and
  * the sub-district boundary on top. No basemap tiles (the GIS look of the
- * Dashboard maps). Hover a cell for its distance and people.
+ * Dashboard maps). Hover a cell for its distance and people. Children (e.g.
+ * recommended sites) are drawn on top.
  */
-export function GapGridMap({ data, name }: { data: GapGridResponse; name: string }) {
+export function GapGridMap({ data, name, label, children }: { data: GapGridResponse; name: string; label?: string; children?: ReactNode }) {
   const { t } = useLanguage()
   const boundary = getSubDistrictFeature(data.subdistrict.code)
   const bounds = useMemo<LatLngBoundsExpression | null>(() => {
@@ -36,7 +37,7 @@ export function GapGridMap({ data, name }: { data: GapGridResponse; name: string
   }
 
   return (
-    <div className="h-[460px] overflow-hidden rounded-lg border border-line bg-white" role="img" aria-label={t.dss.gapMapLabel.replace('{name}', name)}>
+    <div className="h-[460px] overflow-hidden rounded-lg border border-line bg-white" role="img" aria-label={label ?? t.dss.gapMapLabel.replace('{name}', name)}>
       <MapContainer
         key={`${data.subdistrict.code}-${data.year}`}
         bounds={bounds}
@@ -70,6 +71,7 @@ export function GapGridMap({ data, name }: { data: GapGridResponse; name: string
         <Pane name="gap-boundary" style={{ zIndex: 440, pointerEvents: 'none' }}>
           <GeoJSON key={`boundary-${data.subdistrict.code}`} data={boundary} style={getGapBoundaryStyle} />
         </Pane>
+        {children}
       </MapContainer>
     </div>
   )
