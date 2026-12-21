@@ -114,6 +114,14 @@ describe('GET /api/dss/targets', () => {
     expect(sumNeeded).toBeCloseTo(totals.people_needed, 3) // at 100% nobody is over the target
   })
 
+  it('defaults to the Green Bangkok 2030 target of 50%', async () => {
+    const res = await request(app).get('/api/dss/targets?year=2025&area=bangkok').set('Cookie', cookie)
+    expect(res.status).toBe(200)
+    expect(res.body.target_pct).toBe(50)
+    const { total_population, population_with_access } = res.body.totals
+    expect(res.body.totals.people_needed).toBeCloseTo(0.5 * total_population - population_with_access, 6)
+  })
+
   it('sums a district before dividing', async () => {
     const res = await request(app).get('/api/dss/targets?year=2025&area=1026&target=100').set('Cookie', cookie)
     expect(res.status).toBe(200)

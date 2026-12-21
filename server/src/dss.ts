@@ -19,7 +19,9 @@ export function priorityLabel(accessPct: number, shareOpsPct: number, medianShar
 }
 
 // DSS function 4 — gap to targets.
-//   access target: set by the user (0-100 %, default 100), Eq. 2.4 access %
+//   access target: set by the user (0-100 %), Eq. 2.4 access %; default 50 =
+//                 Green Bangkok 2030 (BMA, Environment Department): 50% of
+//                 people within 400 m of public green space by 2030
 //   800 m access: (population_with_access + people in dss_gap_grid cells with
 //                 distance_m <= 800) / total_population — walking distance to
 //                 the nearest OPS from the Gap Grid (15-minute park distance)
@@ -27,7 +29,7 @@ export function priorityLabel(accessPct: number, shareOpsPct: number, medianShar
 //                 Green Bangkok 2030 target of 10 m2 of green space per person
 // District / Bangkok: SUM the raw values first, then divide.
 
-export const DEFAULT_ACCESS_TARGET_PCT = 100
+export const DEFAULT_ACCESS_TARGET_PCT = 50
 export const WALK_800_M = 800
 export const GREEN_BANGKOK_SQM_PER_PERSON = 10
 
@@ -78,7 +80,7 @@ export function pathToTarget(accessPct: number, sites: readonly PathSite[], targ
   return { sites_needed: null, reached: false, reached_access_pct: last, sites_available: sites.length }
 }
 
-/** The access target from the query: 0-100, up to 1 decimal; default 100. */
+/** The access target from the query: 0-100, up to 1 decimal; default 50. */
 export function isValidTargetText(raw: string): boolean {
   return /^\d{1,3}(\.\d)?$/.test(raw) && Number(raw) <= 100
 }

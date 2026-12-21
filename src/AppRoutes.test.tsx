@@ -143,6 +143,14 @@ describe('/dss when signed in', () => {
     expect(((await screen.findByLabelText('Access target (%)')) as HTMLInputElement).value).toBe('40')
     expect(await screen.findByRole('heading', { name: 'Sub-districts by people still needed to reach the target' })).toBeTruthy()
   })
+
+  it('uses the Green Bangkok 2030 default of 50% when the URL has no target', async () => {
+    stubApi(true)
+    renderAt('/dss?tab=targets')
+    expect(((await screen.findByLabelText('Access target (%)')) as HTMLInputElement).value).toBe('50')
+    const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/dss/targets'))
+    expect(calls.every((url) => url.includes('target=50'))).toBe(true)
+  })
 })
 
 describe('/reports when signed in', () => {

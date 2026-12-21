@@ -1,7 +1,7 @@
 import type { TargetMeasures, TargetsResponse, TargetSubdistrictRow } from './dssTargets'
 
 // Made-up codes and figures, shaped like /api/dss/targets.
-const measures = (total: number, withAccess: number, near: number, opsArea: number, target = 100): TargetMeasures => ({
+const measures = (total: number, withAccess: number, near: number, opsArea: number, target = 50): TargetMeasures => ({
   total_population: total,
   population_with_access: withAccess,
   access_pct: (withAccess / total) * 100,
@@ -28,7 +28,7 @@ const row = (code: string, district: string, m: TargetMeasures, label: TargetSub
 export const TARGETS_BANGKOK_FIXTURE: TargetsResponse = {
   year: 2025,
   area: { code: 'bangkok', level: 'bangkok', name_en: 'Bangkok', name_th: 'กรุงเทพมหานคร' },
-  target_pct: 100,
+  target_pct: 50,
   green_target_sqm_per_person: 10,
   walk_m: 800,
   criteria: { low_access_below_pct: 40, median_share_ops_pct: 1 },

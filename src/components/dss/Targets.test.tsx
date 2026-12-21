@@ -34,19 +34,28 @@ afterEach(() => cleanup())
 describe('target measures', () => {
   it('shows the gap in points and people, 800 m access, m²/person with the note and citation (EN)', () => {
     renderWith(<TargetMeasureGrid data={TARGETS_BANGKOK_FIXTURE} measures={TARGETS_BANGKOK_FIXTURE.totals} />)
-    expect(q('[data-people-needed]')!.textContent).toBe('21,000 more people need access')
-    expect(q('[data-gap-points]')!.textContent).toBe('70.0 points below the target')
+    expect(q('[data-people-needed]')!.textContent).toBe('6,000 more people need access')
+    expect(q('[data-gap-points]')!.textContent).toBe('20.0 points below the target')
     expect(q('[data-access-800]')!.textContent).toBe('43.3%')
     expect(q('[data-sqm-per-person]')!.textContent).toBe('2.33 m²/person')
-    expect(q('[data-measure="area"]')!.textContent).toContain("Bangkok's target counts all green space, not only open public space")
-    expect(q('[data-citation]')!.textContent).toContain('Green Bangkok 2030')
+    const note = "Bangkok's targets count public green space and all green space; GO SPAce measures open public space, which also includes sports grounds and open spaces."
+    expect(q('[data-measure="access"] [data-target-note]')!.textContent).toBe(note)
+    expect(q('[data-measure="area"] [data-target-note]')!.textContent).toBe(note)
+    expect(q('[data-citation]')!.textContent).toBe(
+      'Target source: Green Bangkok 2030 project, Bangkok Metropolitan Administration (Environment Department): 50% of people within 400 m of public green space and 10 m² of green space per person by 2030.',
+    )
   })
 
   it('says the target is reached instead of a gap', () => {
     const m = { ...TARGETS_BANGKOK_FIXTURE.totals, target_pct: 20, gap_pct_points: 0, people_needed: 0 }
     renderWith(<TargetMeasureGrid data={TARGETS_BANGKOK_FIXTURE} measures={m} />, 'th')
     expect(q('[data-target-met]')!.textContent).toBe('ถึงเป้าแล้ว')
-    expect(q('[data-measure="area"]')!.textContent).toContain('เป้าของ กทม. นับพื้นที่สีเขียวทั้งหมด ไม่ใช่เฉพาะพื้นที่เปิดโล่งสาธารณะ')
+    expect(q('[data-measure="area"] [data-target-note]')!.textContent).toBe(
+      'เป้าของ กทม. วัดพื้นที่สาธารณะสีเขียวและพื้นที่สีเขียวทั้งหมด ส่วน GO SPAce วัดพื้นที่เปิดโล่งสาธารณะ ซึ่งรวมลานกีฬาและที่โล่งด้วย',
+    )
+    expect(q('[data-citation]')!.textContent).toBe(
+      'ที่มาของเป้าหมาย: โครงการกรีน บางกอก 2030 กรุงเทพมหานคร (สำนักสิ่งแวดล้อม): ประชาชนร้อยละ 50 เข้าถึงพื้นที่สาธารณะสีเขียวในระยะ 400 เมตร และพื้นที่สีเขียว 10 ตารางเมตรต่อคน ภายในปี 2573',
+    )
   })
 })
 
@@ -88,7 +97,8 @@ describe('path to the target', () => {
 describe('target input', () => {
   it('applies valid values only (0-100, one decimal)', () => {
     const seen: number[] = []
-    renderWith(<TargetInput value={100} onChange={(v) => seen.push(v)} />)
+    renderWith(<TargetInput value={50} onChange={(v) => seen.push(v)} />)
+    expect(document.querySelector('[data-target-input]')!.nextElementSibling!.textContent).toBe('Default 50% (Green Bangkok 2030) · 0–100')
     const input = q('[data-target-input]') as HTMLInputElement
     for (const text of ['40', '101', 'abc', '62.5', '62.55']) fireEvent.change(input, { target: { value: text } })
     expect(seen).toEqual([40, 62.5])

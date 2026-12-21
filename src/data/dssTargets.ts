@@ -57,7 +57,8 @@ export type TargetsResponse = {
   subdistricts: TargetSubdistrictRow[]
 }
 
-export const DEFAULT_TARGET_PCT = 100
+/** Green Bangkok 2030 (BMA): 50% of people within 400 m of public green space by 2030. */
+export const DEFAULT_TARGET_PCT = 50
 
 const targetsCache = createResourceCache((key) => {
   const [year, area, target] = key.split(':')
@@ -78,7 +79,7 @@ export function parseTargetText(text: string): number | null {
   return value <= 100 ? value : null
 }
 
-/** The access target, kept in the URL (?target=); default 100. */
+/** The access target, kept in the URL (?target=); default 50 (not written to the URL). */
 export function useTargetParam(): [number, (value: number) => void] {
   const [params, setParams] = useSearchParams()
   const target = parseTargetText(params.get('target') ?? '') ?? DEFAULT_TARGET_PCT

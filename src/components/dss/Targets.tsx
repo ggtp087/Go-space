@@ -103,6 +103,9 @@ export function TargetMeasureGrid({ data, measures }: { data: TargetsResponse; m
             </p>
           </>
         )}
+        <p className="mt-2 text-[12px] font-semibold text-amber-800" data-target-note>
+          {t.dss.tgAreaNote}
+        </p>
       </div>
 
       <div className={box} data-measure="800m">
@@ -124,11 +127,13 @@ export function TargetMeasureGrid({ data, measures }: { data: TargetsResponse; m
           {t.dss.tgAreaTarget.replace('{target}', String(green))} ·{' '}
           <span className="tabular-nums">{t.dss.tgAreaOfTarget.replace('{pct}', formatPct((measures.ops_sqm_per_person / green) * 100, 0))}</span>
         </p>
-        <p className="mt-2 text-[12px] font-semibold text-amber-800">{t.dss.tgAreaNote}</p>
-        <p className="mt-1 text-[11.5px] text-slate" data-citation>
-          {t.dss.tgAreaCitation}
+        <p className="mt-2 text-[12px] font-semibold text-amber-800" data-target-note>
+          {t.dss.tgAreaNote}
         </p>
       </div>
+      <p className="col-span-3 -mt-1 text-[11.5px] text-slate" data-citation>
+        {t.dss.tgAreaCitation}
+      </p>
     </div>
   )
 }
