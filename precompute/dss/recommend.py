@@ -193,9 +193,14 @@ def main():
         sys.exit(f'uncovered area x density does not match dss_gap_grid.population (max diff {check})')
     cur.execute('select subdistrict_id, st_asbinary(subdistrict_geom) from spatial.subdistricts')
     subdistrict_geom = {sid: wkb.loads(bytes(g)) for sid, g in cur.fetchall()}
-    outside = np.nonzero(~np.array([r[7] for r in rows]))[0]
-    for i in outside:  # only the part inside its own sub-district can be gained (as the assessment counts it)
-        uncovered[i] = uncovered[i].intersection(subdistrict_geom[cell_sd[i]])
+    # Only the part inside its own sub-district can be gained (as the assessment counts it). PostGIS's
+    # st_within can answer differently for cells lying exactly on a boundary depending on the query plan, so
+    # a cell is clipped when either PostGIS or shapely says it is not inside: the result no longer depends on it.
+    for g in subdistrict_geom.values():
+        shapely.prepare(g)
+    own = np.array([subdistrict_geom[sd] for sd in cell_sd], dtype=object)
+    outside = np.nonzero(~np.array([r[7] for r in rows]) | ~shapely.within(uncovered, own))[0]
+    uncovered[outside] = shapely.intersection(uncovered[outside], own[outside])
     cell_tree = shapely.STRtree(uncovered)
     log(f'{len(rows):,} cells outside the service area, {cell_pop.sum():,.0f} people; {len(outside):,} cross their sub-district edge')
 

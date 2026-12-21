@@ -80,3 +80,73 @@ python3 -m unittest discover -s precompute/dss -p 'test_*.py'
 (plain Python 3, no packages needed; also part of `npm test`). The API test
 `server/test/dssGapGrid.test.ts` checks the stored results against
 `assessment_results` and the critical rule against the stored P75.
+
+## Recommended sites (DSS function 3) — `recommend.py`
+
+Where a new open public space would bring the most people without access
+within a 400 m walk, for **2025 only**. Sites have population potential only:
+**land availability is not checked**.
+
+- **Assumed park size**: the median `ops_area_sqm` of the 15-minute parks
+  (`ops_type_id` 2) open by 2025 — 1,110.2 m² (519 parks). Stored in
+  `assumed_area_sqm` and in the method text.
+- **Candidates**: the 2025 critical cells of the Gap Grid (run `gap_grid.py`
+  first). Each cell's point (the same point `gap_grid.py` measures from)
+  snaps to the nearest road node connected to the OPS network; cells on the
+  same node are one candidate. A site's sub-district is the sub-district of
+  its critical cell's point (a node reached from two sub-districts is a
+  candidate in both sub-district lists; citywide it takes the sub-district of
+  its most populous critical cell).
+- **Service area**: roads within 400 m network distance of the node (edges
+  cut at 400 m) buffered 100 m — the method of `e08_precompute.py`.
+- **People gained**: uncovered 2025 population only (a cell's population ×
+  the share of its uncovered area the service area covers); people already
+  inside the 2025 service area are never counted. Each cell counts only its
+  part inside its own sub-district (per-sub-district clipped service area, as
+  e08), so every "after" figure stays consistent with Eq. 2.4.
+- **Greedy maximal covering** (`recommend_rules.py`, lazy evaluation): each
+  pick counts only people the earlier picks do not reach yet, so the
+  before → after figures are cumulative within each list, *if built in this
+  order*. Citywide: top 20 from the 500 candidates with the largest
+  first-round gain. Per sub-district: top 5 from that sub-district's own
+  candidates (its own top 500).
+- **Stored per site**: rank, site and list sub-district, source critical cell,
+  the snapped road node (`site_geom`), the service area (clipped to Bangkok,
+  for the map), people gained (all / in the site's sub-district), access %
+  of the sub-district and of Bangkok before → after, share of OPS % before →
+  after (one assumed park added per pick in the site's sub-district).
+
+The script aborts without writing if any cell would be counted twice
+(gained > uncovered population) or a list gains more people than Bangkok
+has without access.
+
+### What it writes
+
+Only `spatial.dss_recommendations` (DDL in `recommend_schema.sql`,
+`CREATE … IF NOT EXISTS`). Each run **TRUNCATEs that table only** and
+refills it in one transaction, so it can be re-run; existing tables are only
+read. Backup before a re-run:
+
+```sh
+pg_dump "$DATABASE_URL" -t spatial.dss_recommendations -Fc \
+  -f ~/Downloads/Go-space-backups/dss_recommendations_$(date +%Y%m%d_%H%M%S).dump
+```
+
+### Run
+
+Same environment as the Gap Grid (see above):
+
+```sh
+PYTHONHOME=~/.cache/gospace-qgis-python "$QGIS/MacOS/python3.12" -s -P precompute/dss/recommend.py
+```
+
+RUNTIME_PLACEHOLDER
+
+### Tests
+
+`test_recommend_rules.py` (plain Python, part of `npm test`) checks the
+greedy against a re-evaluate-everyone greedy, that nobody is counted twice,
+and the cumulative figures. `server/test/dssRecommend.test.ts` checks the
+stored lists (ranks, cumulative chain, greedy order, assumed size, the 20
+citywide gains = uncovered people inside the union of their service areas)
+and the API.
