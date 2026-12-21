@@ -1,5 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// The app's fonts, self-hosted (SIL OFL 1.1) — the same families, weights and
+// unicode ranges the app used to load from Google Fonts. Bundled into dist/,
+// so pages and PDF reports need no third-party font request.
+import '@fontsource/ibm-plex-sans-thai/400.css'
+import '@fontsource/ibm-plex-sans-thai/500.css'
+import '@fontsource/ibm-plex-sans-thai/600.css'
+import '@fontsource/ibm-plex-sans-thai/700.css'
+import '@fontsource/ibm-plex-sans/400.css'
+import '@fontsource/ibm-plex-sans/500.css'
+import '@fontsource/ibm-plex-sans/600.css'
+import '@fontsource/ibm-plex-sans/700.css'
 import './index.css'
 import App from './App.tsx'
 import { loadApiStore } from './data/api/store'
