@@ -155,3 +155,60 @@ and the cumulative figures. `server/test/dssRecommend.test.ts` checks the
 stored lists (ranks, cumulative chain, greedy order, assumed size, the 20
 citywide gains = uncovered people inside the union of their service areas)
 and the API.
+
+## What changed since last year (DSS function 5) — `access_change.py`
+
+For every year Y from 2018 to 2025 and every sub-district, the change in
+access from Y-1 is split into the part due to OPS changes and the part due
+to population changes, with a counterfactual (`change_rules.py`):
+
+- A(SA, POP) = people of POP's population grid inside SA's service area /
+  total population, counted exactly as the assessment (each cell against
+  the sub-district's own clipped merged service area,
+  `assessment_results.result_geom`, area-weighted);
+- effect of OPS changes = A(SA_Y, POP_Y-1) − A(SA_Y-1, POP_Y-1);
+- effect of population changes = A(SA_Y, POP_Y) − A(SA_Y, POP_Y-1);
+- the same split in people without access
+  (`effect_ops_people + effect_population_people` = change in people
+  without access).
+
+The two parts add up to the total change by construction. The script also
+checks that A(SA_Y, POP_Y) reproduces `assessment_results` for 2017–2025
+and aborts without writing if it does not.
+
+**Alert ("Unserved people rising")**, decided in the API so the threshold
+can change without a re-run: rounded people without access now − rounded
+previous ≥ 500 (researcher-defined, `UNSERVED_RISE_ALERT` in
+`change_rules.py` and `server/src/dss.ts`). Access % alone almost never
+falls in this data: no OPS closes, and the population grid changes nearly
+uniformly within each sub-district, so drops in access stay below 0.01
+point.
+
+**2022**: OPS without a known opening year were given 2022 (no per-OPS flag
+exists), so the OPS effect of 2022 also holds spaces that opened earlier;
+the app shows a note for 2022.
+
+### What it writes
+
+Only `spatial.dss_access_change` (DDL in `access_change_schema.sql`,
+`CREATE … IF NOT EXISTS`): 1,440 rows (8 years × 180 sub-districts). Each
+run **TRUNCATEs that table only** and refills it in one transaction, so it
+can be re-run; existing tables are only read. Backup before a re-run:
+
+```sh
+pg_dump "$DATABASE_URL" -t spatial.dss_access_change -Fc \
+  -f ~/Downloads/Go-space-backups/dss_access_change_$(date +%Y%m%d_%H%M%S).dump
+```
+
+### Run
+
+Same environment as the Gap Grid (see above); about 30 s (17 overlays of
+about 2 s each, run one after another):
+
+```sh
+PYTHONHOME=~/.cache/gospace-qgis-python "$QGIS/MacOS/python3.12" -s -P precompute/dss/access_change.py
+```
+
+`test_change_rules.py` (plain Python, part of `npm test`) checks the split
+and the alert rule; `server/test/dssChange.test.ts` checks the stored rows
+against `assessment_results` and the API.
