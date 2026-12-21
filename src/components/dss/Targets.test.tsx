@@ -38,7 +38,7 @@ describe('target measures', () => {
     expect(q('[data-gap-points]')!.textContent).toBe('20.0 points below the target')
     expect(q('[data-access-800]')!.textContent).toBe('43.3%')
     expect(q('[data-sqm-per-person]')!.textContent).toBe('2.33 m²/person')
-    const note = "Bangkok's targets count public green space and all green space; GO SPAce measures open public space, which also includes sports grounds and open spaces."
+    const note = "Bangkok's targets measure public green space (the 50% access target) and all green space (the 10 m² per person target); GO SPAce measures open public space, which also includes sports grounds and open spaces."
     expect(q('[data-measure="access"] [data-target-note]')!.textContent).toBe(note)
     expect(q('[data-measure="area"] [data-target-note]')!.textContent).toBe(note)
     expect(q('[data-citation]')!.textContent).toBe(
@@ -51,7 +51,7 @@ describe('target measures', () => {
     renderWith(<TargetMeasureGrid data={TARGETS_BANGKOK_FIXTURE} measures={m} />, 'th')
     expect(q('[data-target-met]')!.textContent).toBe('ถึงเป้าแล้ว')
     expect(q('[data-measure="area"] [data-target-note]')!.textContent).toBe(
-      'เป้าของ กทม. วัดพื้นที่สาธารณะสีเขียวและพื้นที่สีเขียวทั้งหมด ส่วน GO SPAce วัดพื้นที่เปิดโล่งสาธารณะ ซึ่งรวมลานกีฬาและที่โล่งด้วย',
+      'เป้าของ กทม. วัดพื้นที่สาธารณะสีเขียว (เป้าการเข้าถึง 50%) และพื้นที่สีเขียวทั้งหมด (เป้า 10 ตร.ม. ต่อคน) ส่วน GO SPAce วัดพื้นที่เปิดโล่งสาธารณะ ซึ่งรวมลานกีฬาและที่โล่งด้วย',
     )
     expect(q('[data-citation]')!.textContent).toBe(
       'ที่มาของเป้าหมาย: โครงการกรีน บางกอก 2030 กรุงเทพมหานคร (สำนักสิ่งแวดล้อม): ประชาชนร้อยละ 50 เข้าถึงพื้นที่สาธารณะสีเขียวในระยะ 400 เมตร และพื้นที่สีเขียว 10 ตารางเมตรต่อคน ภายในปี 2573',

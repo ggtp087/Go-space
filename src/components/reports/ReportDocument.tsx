@@ -47,13 +47,15 @@ function Section({ id, title, children }: { id: ReportSectionId; title: string; 
   )
 }
 
-function Table({ head, rows, numeric = [], className = '' }: { head: string[]; rows: ReactNode[][]; numeric?: number[]; className?: string }) {
+/** numeric: right-aligned columns; nowrap: columns kept on one line (area names), the others wrap. */
+function Table({ head, rows, numeric = [], nowrap = [], className = '' }: { head: string[]; rows: ReactNode[][]; numeric?: number[]; nowrap?: number[]; className?: string }) {
+  const cls = (i: number) => [numeric.includes(i) ? 'num' : '', nowrap.includes(i) ? 'nowrap' : ''].filter(Boolean).join(' ') || undefined
   return (
     <table className={`report-table ${className}`}>
       <thead>
         <tr>
           {head.map((h, i) => (
-            <th key={i} className={numeric.includes(i) ? 'num' : undefined}>
+            <th key={i} className={cls(i)}>
               {h}
             </th>
           ))}
@@ -63,7 +65,7 @@ function Table({ head, rows, numeric = [], className = '' }: { head: string[]; r
         {rows.map((row, r) => (
           <tr key={r}>
             {row.map((cell, i) => (
-              <td key={i} className={numeric.includes(i) ? 'num' : undefined}>
+              <td key={i} className={cls(i)}>
                 {cell}
               </td>
             ))}
@@ -175,11 +177,11 @@ function DistrictExtremes({ year }: { year: Year }) {
       <div className="report-two-col keep">
         <div>
           <p className="report-caption">{t.reports.compareHighest}</p>
-          <Table head={head} numeric={[1, 2]} rows={sorted.slice(0, 5).map(row)} />
+          <Table head={head} numeric={[1, 2]} nowrap={[0]} rows={sorted.slice(0, 5).map(row)} />
         </div>
         <div>
           <p className="report-caption">{t.reports.compareLowest}</p>
-          <Table head={head} numeric={[1, 2]} rows={sorted.slice(-5).reverse().map(row)} />
+          <Table head={head} numeric={[1, 2]} nowrap={[0]} rows={sorted.slice(-5).reverse().map(row)} />
         </div>
       </div>
     </>
@@ -254,6 +256,7 @@ function SiteTable({ sites, showArea }: { sites: RecommendedSite[]; showArea: bo
     <Table
       head={[t.dss.recColRank, ...(showArea ? [t.dss.colSubdistrict] : []), t.dss.recColPeople, t.dss.recColAccess, t.dss.recColBangkok]}
       numeric={showArea ? [0, 2, 3, 4] : [0, 1, 2, 3]}
+      nowrap={showArea ? [1] : []}
       rows={sites.map((s) => [
         String(s.rank),
         ...(showArea ? [`${siteSubdistrictName(s, language)} (${siteDistrictName(s, language)})`] : []),
@@ -305,6 +308,7 @@ function SitesSection({ params, sites, agg }: { params: ReportParams; sites: Rec
           <Table
             head={[t.reports.formSubdistrict, t.dss.recColPeople, t.dss.recColAccess]}
             numeric={[1, 2]}
+            nowrap={[0]}
             rows={agg.subdistrict_first_sites.map((s) => [
               language === 'th' ? s.subdistrict_name_th : s.subdistrict_name_en,
               t.dss.recPeopleGained.replace('{count}', formatCount(Math.round(s.people_gained))),
@@ -364,6 +368,7 @@ function AlertsSection({ alerts, agg, scope }: { alerts: AccessChange[]; agg: Re
         <Table
           head={[t.dss.colSubdistrict, t.dss.alColRise, t.dss.alColCause]}
           numeric={[1]}
+          nowrap={[0]}
           rows={alerts.map((a) => [`${changeSubdistrictName(a, language)} (${language === 'th' ? a.district_name_th : a.district_name_en})`, formatSignedPeople(a.rise), causeSentence(a, t)])}
           className="report-alerts"
         />
@@ -380,6 +385,7 @@ function SubdistrictsTable({ rows, targets, alerts }: { rows: DssPriorityRow[]; 
     <Table
       head={[t.reports.formSubdistrict, t.dss.colAccess, t.dss.colPeople, t.dss.colRank, t.dss.colLabel, t.dss.tgColPeopleNeeded, t.reports.colAlert]}
       numeric={[1, 2, 3, 5, 6]}
+      nowrap={[0]}
       rows={rows.map((r) => [
         language === 'th' ? r.subdistrict_name_th : r.subdistrict_name_en,
         formatPct(r.access_pct, PCT_DECIMALS.access_pct),
@@ -399,6 +405,7 @@ function TopPriority({ rows }: { rows: DssPriorityRow[] }) {
     <Table
       head={[t.dss.colRank, t.dss.colSubdistrict, t.dss.colPeople, t.dss.colAccess, t.dss.colLabel]}
       numeric={[0, 2, 3]}
+      nowrap={[1]}
       rows={rows.slice(0, 10).map((r) => [
         String(r.rank),
         `${language === 'th' ? r.subdistrict_name_th : r.subdistrict_name_en} (${language === 'th' ? r.district_name_th : r.district_name_en})`,

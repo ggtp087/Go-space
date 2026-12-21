@@ -107,6 +107,10 @@ describe('report document', () => {
     expect(q('[data-report-section="sites"] tbody')!.children).toHaveLength(CITY_FIXTURE.sites.length)
     expect(q('[data-report-section="alerts"] tbody')!.children).toHaveLength(ALERTS_FIXTURE.alerts.length)
     expect(q('[data-report-alert]')).toBeNull() // the alert rule is per sub-district
+    // "Sub-district (district)" stays on one line; the cause sentence wraps.
+    expect(q('[data-report-section="alerts"] tbody td')!.className).toBe('nowrap')
+    expect(q('[data-report-section="topPriority"] tbody td:nth-child(2)')!.className).toBe('nowrap')
+    expect(q('[data-report-section="sites"] tbody td:nth-child(2)')!.className).toBe('nowrap')
   })
 
   it('a district: its own sub-districts only', async () => {
@@ -114,6 +118,7 @@ describe('report document', () => {
     await ready()
     expect(q('[data-report-section="subdistricts"] h2')!.textContent).toBe('Sub-districts of Huai Khwang')
     expect([...q('[data-report-section="subdistricts"] tbody')!.children].map((r) => r.firstElementChild!.textContent)).toEqual(['Sam Sen Nok'])
+    expect(q('[data-report-section="subdistricts"] tbody td')!.className).toBe('nowrap')
   })
 
   it('reports an error instead of a half-empty PDF when a figure cannot be loaded', async () => {
