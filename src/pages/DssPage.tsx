@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Select } from '../components/ui/Select'
@@ -7,6 +7,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { YearSelect } from '../components/ui/YearSelect'
 import { DssInfo, LabelChip } from '../components/dss/DssParts'
 import { CityRecommendations } from '../components/dss/RecommendSections'
+import { TargetsTab } from '../components/dss/Targets'
 import { RECOMMEND_YEAR } from '../data/dssRecommend'
 import { adviceText, labelText } from '../components/dss/dssText'
 import { DSS_LABEL_KEYS, districtName, subdistrictName, useDssPriority, type DssLabelKey, type DssPriorityResponse } from '../data/dss'
@@ -17,17 +18,31 @@ import { useLanguage } from '../i18n/LanguageContext'
 import { formatPct, PCT_DECIMALS } from '../lib/format'
 import { useYear } from '../state/YearContext'
 
-type Tab = 'priority' | 'sites'
+type Tab = 'priority' | 'sites' | 'targets'
+const TABS: readonly Tab[] = ['priority', 'sites', 'targets']
 
 /**
  * Decision Support. Function 1 ("Priority"): sub-districts ranked by people
  * without access, each with a rule-based cause label decided on the server.
  * Function 3 ("Top 20 sites"): the citywide recommended sites (2025 only).
+ * Function 4 ("Furthest from target"): gap to the access target and other
+ * targets. The tab and the access target are kept in the URL (?tab=&target=).
  */
 export function DssPage() {
   const { t, language } = useLanguage()
   const { year, setYear, years } = useYear()
-  const [tab, setTab] = useState<Tab>('priority')
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'priority'
+  const setTab = (next: Tab) =>
+    setParams(
+      (current) => {
+        const updated = new URLSearchParams(current)
+        if (next === 'priority') updated.delete('tab')
+        else updated.set('tab', next)
+        return updated
+      },
+      { replace: true },
+    )
 
   return (
     <div className="flex-1 overflow-auto p-10">
@@ -42,6 +57,7 @@ export function DssPage() {
             options={[
               { value: 'priority', label: t.dss.tabPriority },
               { value: 'sites', label: t.dss.tabSites },
+              { value: 'targets', label: t.dss.tabTargets },
             ]}
             fitContent
           />
@@ -57,6 +73,7 @@ export function DssPage() {
 
       {tab === 'priority' && <PriorityTab year={year} />}
       {tab === 'sites' && <CityRecommendations />}
+      {tab === 'targets' && <TargetsTab year={year} />}
     </div>
   )
 }

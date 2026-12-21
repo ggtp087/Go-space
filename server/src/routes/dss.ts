@@ -1,7 +1,17 @@
 import { Router } from 'express'
 import { requireAuth } from '../auth.js'
 import { query } from '../db.js'
-import { LOW_ACCESS_BELOW_PCT, priorityLabel, type PriorityLabel } from '../dss.js'
+import {
+  DEFAULT_ACCESS_TARGET_PCT,
+  GREEN_BANGKOK_SQM_PER_PERSON,
+  isValidTargetText,
+  LOW_ACCESS_BELOW_PCT,
+  pathToTarget,
+  priorityLabel,
+  targetMeasures,
+  WALK_800_M,
+  type PriorityLabel,
+} from '../dss.js'
 import { badRequest, HttpError, parseAreaCode, parseEnum, parseInteger } from '../validate.js'
 import { DEFAULT_YEAR } from '../yearRange.js'
 import { resolveYear } from '../years.js'
@@ -384,5 +394,132 @@ dssRouter.get('/dss/recommendations', requireAuth, async (req, res) => {
       type: 'FeatureCollection',
       features: rows.map((r) => ({ type: 'Feature', geometry: r.service_area, properties: { rank: r.rank } })),
     },
+  })
+})
+
+// --- DSS function 4: gap to targets -------------------------------------------
+// Existing data only: assessment_results, the Gap Grid (800 m access) and the
+// function 3 sub-district lists (path to the target, 2025).
+
+type TargetDbRow = {
+  subdistrict_id: number
+  subdistrict_code: string
+  subdistrict_name_en: string
+  subdistrict_name_th: string
+  district_code: string
+  district_name_en: string
+  district_name_th: string
+  total_population: number
+  population_with_access: number
+  ops_area_sqm: number
+  share_ops_pct: number
+  access_pct: number
+  people_within_800m_outside: number
+  median_share_ops_pct: number
+}
+
+function parseTarget(value: unknown): number {
+  if (value === undefined || value === '') return DEFAULT_ACCESS_TARGET_PCT
+  if (Array.isArray(value)) throw badRequest('target must be given once')
+  const raw = String(value).trim()
+  if (!isValidTargetText(raw)) throw badRequest('target must be a number from 0 to 100 (at most 1 decimal)')
+  return Number(raw)
+}
+
+/**
+ * GET /api/dss/targets?year=&area=&target= — signed in only.
+ * For the area (bangkok, a district or a sub-district; SUM then divide):
+ * gap to the user's access target (% points and people), 800 m access from
+ * the Gap Grid, OPS m2 per person vs the Green Bangkok 2030 target, every
+ * sub-district of the area with the same measures, and — for a sub-district
+ * in 2025 — the path to the target through its recommended sites.
+ */
+dssRouter.get('/dss/targets', requireAuth, async (req, res) => {
+  const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
+  const area = req.query.area === undefined || req.query.area === '' ? 'bangkok' : parseAreaCode(req.query.area, 'area')
+  const target = parseTarget(req.query.target)
+  const info = await resolveYear(year)
+  const level = area === 'bangkok' ? 'bangkok' : area.length === 4 ? 'district' : 'subdistrict'
+
+  const [grid] = await query<{ n: number }>('dss targets grid check', 'select count(*)::int as n from spatial.dss_gap_thresholds where analysis_id = $1', [
+    info.analysis_id,
+  ])
+  if (!grid || grid.n === 0) throw new HttpError(500, `Gap grid not computed for ${year} (run precompute/dss/gap_grid.py)`)
+
+  const rows = await query<TargetDbRow>(
+    'dss targets',
+    `with r as (
+       select ar.subdistrict_id, s.subdistrict_code, s.subdistrict_name_en, s.subdistrict_name_th,
+              d.district_code, d.district_name_en, d.district_name_th,
+              ar.total_population, ar.population_with_access, ar.ops_area_sqm, ar.share_ops_pct, ar.access_pct
+         from spatial.assessment_results ar
+         join spatial.subdistricts s on s.subdistrict_id = ar.subdistrict_id
+         join spatial.districts d on d.district_id = s.district_id
+        where ar.assessment_id = $1),
+     near as (
+       select subdistrict_id, sum(population) as people
+         from spatial.dss_gap_grid
+        where analysis_id = $2 and distance_m <= ${WALK_800_M}
+        group by subdistrict_id)
+     select r.*, coalesce(near.people, 0) as people_within_800m_outside,
+            (select percentile_cont(0.5) within group (order by share_ops_pct) from r) as median_share_ops_pct
+       from r left join near using (subdistrict_id)
+      where $3 = 'bangkok' or r.district_code = $3 or r.subdistrict_code = $3
+      order by r.subdistrict_code`,
+    [info.assessment_id, info.analysis_id, area],
+  )
+  if (rows.length === 0) throw new HttpError(404, `Unknown area ${area}`)
+  const median = rows[0].median_share_ops_pct
+
+  const sum = (key: 'total_population' | 'population_with_access' | 'ops_area_sqm' | 'people_within_800m_outside') =>
+    rows.reduce((total, row) => total + row[key], 0)
+  const totals = targetMeasures(
+    {
+      total_population: sum('total_population'),
+      population_with_access: sum('population_with_access'),
+      ops_area_sqm: sum('ops_area_sqm'),
+      people_within_800m_outside: sum('people_within_800m_outside'),
+    },
+    target,
+  )
+
+  const subdistricts = rows.map((row) => ({
+    subdistrict_code: row.subdistrict_code,
+    subdistrict_name_en: row.subdistrict_name_en,
+    subdistrict_name_th: row.subdistrict_name_th,
+    district_code: row.district_code,
+    district_name_en: row.district_name_en,
+    district_name_th: row.district_name_th,
+    label: priorityLabel(row.access_pct, row.share_ops_pct, median),
+    ...targetMeasures(row, target),
+  }))
+
+  let name = { en: 'Bangkok', th: 'กรุงเทพมหานคร' }
+  if (level === 'district') name = { en: rows[0].district_name_en, th: rows[0].district_name_th }
+  if (level === 'subdistrict') name = { en: rows[0].subdistrict_name_en, th: rows[0].subdistrict_name_th }
+
+  let path: Record<string, unknown>
+  if (level !== 'subdistrict') path = { available: false, reason: 'level' }
+  else if (year !== RECOMMEND_YEAR) path = { available: false, reason: 'year' }
+  else {
+    const sites = await query<{ rank: number; people_gained: number; subdistrict_access_after: number }>(
+      'dss targets path',
+      `select rank, people_gained, subdistrict_access_after from spatial.dss_recommendations
+        where analysis_id = $1 and scope = 'subdistrict' and scope_subdistrict_id = $2 order by rank`,
+      [info.analysis_id, rows[0].subdistrict_id],
+    )
+    path = { available: true, label: subdistricts[0].label, sites, ...pathToTarget(totals.access_pct, sites, target) }
+  }
+
+  res.json({
+    year,
+    area: { code: area, level, name_en: name.en, name_th: name.th },
+    target_pct: target,
+    green_target_sqm_per_person: GREEN_BANGKOK_SQM_PER_PERSON,
+    walk_m: WALK_800_M,
+    criteria: { low_access_below_pct: LOW_ACCESS_BELOW_PCT, median_share_ops_pct: median },
+    totals,
+    path,
+    subdistricts,
   })
 })

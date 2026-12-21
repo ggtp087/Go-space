@@ -17,3 +17,8 @@ export function gapClassLabel(gapClass: 1 | 2 | 3 | 4 | 5, t: Strings): string {
 export function formatP75(value: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
+
+/** m² per person with two decimals (Bangkok is about 2.34). */
+export function formatSqmPerPerson(value: number): string {
+  return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}

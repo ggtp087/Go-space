@@ -17,3 +17,68 @@ export function priorityLabel(accessPct: number, shareOpsPct: number, medianShar
   if (!(accessPct < LOW_ACCESS_BELOW_PCT)) return null
   return shareOpsPct < medianShareOpsPct ? 'few_ops' : 'hard_to_reach'
 }
+
+// DSS function 4 — gap to targets.
+//   access target: set by the user (0-100 %, default 100), Eq. 2.4 access %
+//   800 m access: (population_with_access + people in dss_gap_grid cells with
+//                 distance_m <= 800) / total_population — walking distance to
+//                 the nearest OPS from the Gap Grid (15-minute park distance)
+//   OPS area per person: ops_area_sqm / total_population, compared with the
+//                 Green Bangkok 2030 target of 10 m2 of green space per person
+// District / Bangkok: SUM the raw values first, then divide.
+
+export const DEFAULT_ACCESS_TARGET_PCT = 100
+export const WALK_800_M = 800
+export const GREEN_BANGKOK_SQM_PER_PERSON = 10
+
+/** Rounding slack: a value within this of the target counts as reaching it. */
+const TARGET_EPSILON = 1e-9
+
+export type TargetFigures = {
+  total_population: number
+  population_with_access: number
+  ops_area_sqm: number
+  /** People outside the service area within 800 m (dss_gap_grid). */
+  people_within_800m_outside: number
+}
+
+export function targetMeasures(f: TargetFigures, targetPct: number) {
+  const total = f.total_population
+  const accessPct = total > 0 ? (f.population_with_access / total) * 100 : 0
+  const neededPeople = Math.max(0, (targetPct / 100) * total - f.population_with_access)
+  return {
+    total_population: total,
+    population_with_access: f.population_with_access,
+    access_pct: accessPct,
+    target_pct: targetPct,
+    gap_pct_points: Math.max(0, targetPct - accessPct),
+    people_needed: neededPeople,
+    access_800m_people: f.population_with_access + f.people_within_800m_outside,
+    access_800m_pct: total > 0 ? ((f.population_with_access + f.people_within_800m_outside) / total) * 100 : 0,
+    ops_area_sqm: f.ops_area_sqm,
+    ops_sqm_per_person: total > 0 ? f.ops_area_sqm / total : 0,
+  }
+}
+
+export type PathSite = { rank: number; people_gained: number; subdistrict_access_after: number }
+
+/**
+ * How many of the sub-district's recommended sites (in greedy order, with
+ * cumulative access after each) are needed to reach the target. 0 when the
+ * sub-district already reaches it; null when the whole list falls short
+ * (reached_access_pct then says how far it gets).
+ */
+export function pathToTarget(accessPct: number, sites: readonly PathSite[], targetPct: number) {
+  if (accessPct >= targetPct - TARGET_EPSILON) return { sites_needed: 0, reached: true, reached_access_pct: accessPct, sites_available: sites.length }
+  for (let i = 0; i < sites.length; i++) {
+    if (sites[i].subdistrict_access_after >= targetPct - TARGET_EPSILON)
+      return { sites_needed: i + 1, reached: true, reached_access_pct: sites[i].subdistrict_access_after, sites_available: sites.length }
+  }
+  const last = sites.length > 0 ? sites[sites.length - 1].subdistrict_access_after : accessPct
+  return { sites_needed: null, reached: false, reached_access_pct: last, sites_available: sites.length }
+}
+
+/** The access target from the query: 0-100, up to 1 decimal; default 100. */
+export function isValidTargetText(raw: string): boolean {
+  return /^\d{1,3}(\.\d)?$/.test(raw) && Number(raw) <= 100
+}
