@@ -960,6 +960,7 @@ export function MapPage() {
 
       <SidePanel
         title={t.map.areaDetailsTitle}
+        source
         side="right"
         width={380}
         collapsed={rightCollapsed}
@@ -969,7 +970,6 @@ export function MapPage() {
             <Button variant="primary" fullWidth icon={<PlusIcon />}>
               {t.map.addToComparison}
             </Button>
-            <p className="mt-2 text-center text-[10.5px] text-mist">{t.common.dataSourceTag}</p>
           </>
         }
       >

@@ -324,8 +324,7 @@ export function ComparePage() {
       <Card
         className="mt-8"
         title={keyMetricsTitle}
-        note={t.common.dataSourceTag}
-        notePlacement="below"
+        source
         info={<WidgetInfo id="compareKeyMetrics" name={t.compare.chartTitle} />}
       >
         {comparisonItems.every((item) => !item.row) ? (
@@ -342,7 +341,7 @@ export function ComparePage() {
       <Card
         className="mt-6"
         title={fillYearRange(t.compare.lineChartTitle, language)}
-        note={t.common.dataSourceTag}
+        source
         info={<WidgetInfo id="compareTrend" name={fillYearRange(t.compare.lineChartTitle, language)} />}
         actions={
           mode === 'districts' ? (
@@ -402,7 +401,7 @@ export function ComparePage() {
       </Card>
 
       {mode === 'districts' && (
-        <Card className="mt-6" title={t.compare.mapCardTitle} note={t.common.dataSourceTag} info={<WidgetInfo id="compareMap" name={t.compare.mapCardTitle} />}>
+        <Card className="mt-6" title={t.compare.mapCardTitle} source info={<WidgetInfo id="compareMap" name={t.compare.mapCardTitle} />}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
             <div className="w-full lg:w-[60%]">
               <AccessibilityChoropleth
@@ -498,7 +497,6 @@ export function ComparePage() {
         ))}
       </div>
 
-      <p className="mt-5 text-center text-[10.5px] text-mist">{t.common.dataSourceTag}</p>
     </div>
   )
 }

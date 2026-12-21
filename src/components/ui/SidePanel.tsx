@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useLanguage } from '../../i18n/LanguageContext'
+import { SourceLine } from './SourceLine'
 
 type SidePanelProps = {
   title: string
@@ -8,11 +9,13 @@ type SidePanelProps = {
   onToggleCollapse: () => void
   width?: number
   footer?: ReactNode
+  /** Show the data source line directly under the title (SourceLine), as on the data cards. */
+  source?: boolean
   children: ReactNode
 }
 
 /** The collapsible filter/detail panel flanking the map. */
-export function SidePanel({ title, side = 'left', collapsed, onToggleCollapse, width = 296, footer, children }: SidePanelProps) {
+export function SidePanel({ title, side = 'left', collapsed, onToggleCollapse, width = 296, footer, source = false, children }: SidePanelProps) {
   const { t } = useLanguage()
   const pointsLeft = side === 'left' ? !collapsed : collapsed
 
@@ -39,6 +42,7 @@ export function SidePanel({ title, side = 'left', collapsed, onToggleCollapse, w
 
       {!collapsed && (
         <>
+          {source && <SourceLine className="flex-none border-b border-line px-[18px] py-2" />}
           <div className="flex-1 overflow-y-auto p-[18px]">{children}</div>
           {footer && <div className="flex-none border-t border-line p-[14px_18px]">{footer}</div>}
         </>

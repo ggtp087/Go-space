@@ -644,7 +644,7 @@ export function DashboardPage() {
         <Card
           title={t.dashboard.charts.accessibilityTrendTitle}
           subtitle={t.dashboard.charts.accessibilityTrendSubtitle}
-          note={t.common.dataSourceTag}
+          source
           info={<WidgetInfo id="accessTrend" name={t.dashboard.charts.accessibilityTrendTitle} />}
         >
           <TrendSummaryHeader heading={t.compare.metricAccessibility} points={trendAccessSeries} selectedYear={year} t={t} language={language} />
@@ -671,7 +671,7 @@ export function DashboardPage() {
         <Card
           title={t.dashboard.charts.opsShareTrendTitle}
           subtitle={t.dashboard.charts.opsShareTrendSubtitle}
-          note={t.common.dataSourceTag}
+          source
           info={<WidgetInfo id="shareTrend" name={t.dashboard.charts.opsShareTrendTitle} />}
         >
           <TrendSummaryHeader heading={t.map.openSpaceShareLabel} points={trendShareSeries} selectedYear={year} t={t} language={language} decimals={PCT_DECIMALS.share_ops_pct} />
@@ -796,7 +796,7 @@ export function DashboardPage() {
                 className="xl:col-span-3"
                 title={byDistrictTitle}
                 subtitle={byDistrictSubtitle}
-                note={t.common.dataSourceTag}
+                source
                 info={<WidgetInfo id="choropleth" name={byDistrictTitle} />}
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
@@ -877,7 +877,7 @@ export function DashboardPage() {
                 </div>
               </Card>
 
-              <Card className="xl:col-span-2" title={rankingTitle} note={t.common.dataSourceTag} info={<WidgetInfo id="ranking" name={rankingTitle} />}>
+              <Card className="xl:col-span-2" title={rankingTitle} source info={<WidgetInfo id="ranking" name={rankingTitle} />}>
                 <RankingBarChart
                   rows={limitedRows.map((row) => ({ id: row.id, name: row.name, value: metricValue(row, metric) }))}
                   selectedId={selectedId}
@@ -894,7 +894,7 @@ export function DashboardPage() {
                 className="lg:col-span-2 xl:col-span-5"
                 title={t.dashboard.charts.coverageTitle}
                 subtitle={t.dashboard.charts.coverageSubtitle}
-                note={t.common.dataSourceTag}
+                source
                 info={<WidgetInfo id="coverage" name={t.dashboard.charts.coverageTitle} />}
                 actions={
                   <SegmentedControl
@@ -925,7 +925,7 @@ export function DashboardPage() {
             className="mb-10"
             title={t.dashboard.charts.scatterTitle}
             subtitle={t.dashboard.charts.scatterSubtitle}
-            note={t.common.dataSourceTag}
+            source
             info={<WidgetInfo id="scatter" name={t.dashboard.charts.scatterTitle} />}
           >
             <AccessShareScatter
@@ -946,7 +946,7 @@ export function DashboardPage() {
           </Card>
 
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t.dashboard.sections.dataTable}</h2>
-          <Card title={tableTitle} subtitle={t.dashboard.tableCardSubtitle} note={t.common.dataSourceTag} info={<WidgetInfo id="dataTable" name={tableTitle} />}>
+          <Card title={tableTitle} subtitle={t.dashboard.tableCardSubtitle} source info={<WidgetInfo id="dataTable" name={tableTitle} />}>
             {!hasSearchResults ? (
               <p className="p-4 text-center text-[13px] text-slate">{noMatchesMessage}</p>
             ) : (
@@ -957,12 +957,7 @@ export function DashboardPage() {
                 sortKey={tableNameSort ? 'name' : metric}
                 sortDir={order}
                 onSortChange={handleTableSortChange}
-                footer={
-                  <>
-                    <span>{tableFooterText}</span>
-                    <span>{t.common.dataSourceTag}</span>
-                  </>
-                }
+                footer={<span>{tableFooterText}</span>}
               />
             )}
           </Card>
