@@ -2,8 +2,9 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { useAuth } from '../../state/AuthContext'
+import { ApiDataGate } from './ApiDataGate'
 
-/** Renders its children only when signed in; otherwise sends the visitor to /login (and back here afterwards). */
+/** Renders its children only when signed in (after the app's data has loaded); otherwise sends the visitor to /login (and back here afterwards). */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const auth = useAuth()
   const { t } = useLanguage()
@@ -17,7 +18,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     )
   }
   if (auth.status === 'signedOut') {
-    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
+    return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}`, expired: auth.expired === true }} />
   }
-  return children
+  return <ApiDataGate>{children}</ApiDataGate>
 }

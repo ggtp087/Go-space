@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ApiError, apiGet, apiSend } from '../data/api/client'
+import { ApiError, apiGet, apiSend, onUnauthorized } from '../data/api/client'
 import { AuthContext, type AuthContextValue, type AuthUser } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -20,6 +20,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => controller.abort()
   }, [])
 
+  // Any request that needs a session answering 401: the session expired.
+  useEffect(() => onUnauthorized(() => setState((current) => (current.status === 'signedIn' ? { status: 'signedOut', user: null, expired: true } : current))), [])
+
   const login = useCallback(async (email: string, password: string) => {
     const { user } = await apiSend<{ user: AuthUser }>('POST', 'auth/login', { email, password })
     setState({ status: 'signedIn', user })
@@ -34,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setUser = useCallback((user: AuthUser) => setState({ status: 'signedIn', user }), [])
-  const sessionEnded = useCallback(() => setState({ status: 'signedOut', user: null }), [])
+  const sessionEnded = useCallback(() => setState((current) => (current.status === 'signedIn' ? { status: 'signedOut', user: null, expired: true } : current)), [])
 
   const value = useMemo(() => ({ ...state, login, logout, setUser, sessionEnded }), [state, login, logout, setUser, sessionEnded])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,4 +1,4 @@
-import { ApiError, apiGet, type ApiOpsCollection, type ApiServiceAreas } from './api/client'
+import { ApiError, apiGet, reportUnauthorized, type ApiOpsCollection, type ApiServiceAreas } from './api/client'
 import { createResourceCache, useResource, type ResourceState } from './resource'
 import type { AccessChange } from './dssChange'
 import type { GapClass } from './dssGap'
@@ -131,6 +131,7 @@ export async function requestReportPdf(p: ReportParams): Promise<Blob> {
     body: JSON.stringify(p),
   })
   if (!response.ok) {
+    if (response.status === 401) reportUnauthorized('reports/pdf')
     let message = `${response.status} ${response.statusText}`
     let code: string | undefined
     try {

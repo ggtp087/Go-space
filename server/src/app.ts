@@ -11,6 +11,7 @@ import { resultsRouter } from './routes/results.js'
 import { createReportsRouter, type ReportLimits } from './routes/reports.js'
 import { PlaywrightReportRenderer, type ReportRenderer } from './report/renderer.js'
 import { HttpError } from './validate.js'
+import { requireApiSession } from './auth.js'
 
 export type AppOptions = {
   passwordResetLimits?: PasswordResetLimits
@@ -28,6 +29,8 @@ export function createApp(options: AppOptions = {}) {
   app.use(express.json({ limit: '20kb' }))
   app.use(cookieParser())
 
+  // Every API route needs a session except the few in PUBLIC_API_ROUTES (auth.ts).
+  app.use('/api', requireApiSession)
   app.use('/api', metaRouter, resultsRouter, opsRouter, layersRouter, dssRouter, createAuthRouter(), createPasswordResetRouter(options.passwordResetLimits), createReportsRouter(options.reportRenderer ?? new PlaywrightReportRenderer(), options.reportLimits))
 
   app.use('/api', (_req, res) => {

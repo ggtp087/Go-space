@@ -713,7 +713,7 @@ export const en = {
       invalidCredentials: 'Email or password is incorrect.',
       rateLimited: 'Too many sign-in attempts. Please wait 15 minutes and try again.',
       requestFailed: "Couldn't reach the server. Please try again.",
-      sessionExpired: 'Your session has ended. Please sign in again.',
+      sessionExpired: 'Your session has expired, please sign in again.',
     },
     register: {
       brandTitle: 'Create an account for your planning team.',
@@ -1562,7 +1562,7 @@ export const th: DeepPartial<Strings> = {
       invalidCredentials: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
       rateLimited: 'พยายามเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่',
       requestFailed: 'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง',
-      sessionExpired: 'เซสชันของคุณสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง',
+      sessionExpired: 'เซสชันหมดอายุแล้ว กรุณาเข้าสู่ระบบอีกครั้ง',
     },
     register: {
       brandTitle: 'สร้างบัญชีสำหรับทีมผังเมืองของคุณ',

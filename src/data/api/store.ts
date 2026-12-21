@@ -39,6 +39,21 @@ export async function loadApiStore(): Promise<void> {
   defaultYear = years.default_year
 }
 
+let loading: Promise<void> | null = null
+
+/** Loads the store once (after sign-in: /api/years and /api/results need a session); a failed load can be retried. */
+export function ensureApiStore(): Promise<void> {
+  loading ??= loadApiStore().catch((error: unknown) => {
+    loading = null
+    throw error
+  })
+  return loading
+}
+
+export function isApiStoreLoaded(): boolean {
+  return yearInfo.length > 0
+}
+
 /** A sub-district's, district's, or Bangkok's result for the year; undefined for an unknown id or year. */
 export function getApiResult(areaId: string, year: number): StoredResult | undefined {
   return resultsByKey.get(key(areaId, year))

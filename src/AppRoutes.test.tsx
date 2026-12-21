@@ -7,7 +7,6 @@ import { LanguageProvider } from './i18n/LanguageProvider'
 import { AreaProvider } from './state/AreaProvider'
 import { AuthProvider } from './state/AuthProvider'
 import type { ApiUser } from './data/api/client'
-import { YearContext } from './state/YearContext'
 import { DSS_FIXTURE } from './data/dssFixture.test-data'
 import { GAP_FIXTURE } from './data/dssGapFixture.test-data'
 import { CITY_FIXTURE, SUBDISTRICT_FIXTURE } from './data/dssRecommendFixture.test-data'
@@ -25,13 +24,23 @@ const USER: ApiUser = {
   position_id: 1,
 }
 
-/** The API as seen by the app: /auth/me answers signed in or 401; lookups answer empty lists. */
-function stubApi(signedIn: boolean) {
+const YEARS = { years: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025].map((year, i) => ({ year, analysis_id: i + 1, population_year: year })), default_year: 2025 }
+
+/**
+ * The API as seen by the app: /auth/me answers signed in or 401; every data
+ * route needs a session (401 otherwise, as on the server); lookups answer
+ * empty lists. expireOn: a path prefix that answers 401 although the session
+ * check passed (the session expired mid-visit).
+ */
+function stubApi(signedIn: boolean, expireOn?: string) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
       if (url.startsWith('/api/auth/me')) return signedIn ? json(200, { user: USER }) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
+      if (!signedIn || (expireOn && url.startsWith(expireOn))) return json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
+      if (url.startsWith('/api/years')) return json(200, YEARS)
+      if (url.startsWith('/api/results')) return json(200, { year: 2025, level: 'bangkok', rows: [] })
       if (url.startsWith('/api/dss/gap-grid')) return signedIn ? json(200, GAP_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/alerts')) return signedIn ? json(200, ALERTS_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/change')) return signedIn ? json(200, CHANGE_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
@@ -54,16 +63,14 @@ function renderAt(path: string, language: 'en' | 'th' = 'en') {
   window.localStorage.setItem('go-space:language', language)
   return render(
     <LanguageProvider>
-      <YearContext.Provider value={{ year: 2025, setYear: () => {}, years: [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025] }}>
-        <AreaProvider>
-          <AuthProvider>
-            <MemoryRouter initialEntries={[path]}>
-              <AppRoutes />
-              <LocationProbe />
-            </MemoryRouter>
-          </AuthProvider>
-        </AreaProvider>
-      </YearContext.Provider>
+      <AreaProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <AppRoutes />
+            <LocationProbe />
+          </MemoryRouter>
+        </AuthProvider>
+      </AreaProvider>
     </LanguageProvider>,
   )
 }

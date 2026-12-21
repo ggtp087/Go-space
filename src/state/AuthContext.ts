@@ -6,7 +6,8 @@ export type AuthUser = ApiUser
 
 export type AuthContextValue =
   | { status: 'checking'; user: null }
-  | { status: 'signedOut'; user: null }
+  /** expired: the session ended while signed in (a 401 from the API), not a sign-out or a first visit. */
+  | { status: 'signedOut'; user: null; expired?: boolean }
   | { status: 'signedIn'; user: AuthUser }
 
 export type AuthActions = {

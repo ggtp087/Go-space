@@ -87,7 +87,28 @@ export class ApiError extends Error {
   }
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
+// --- Session expiry ----------------------------------------------------------
+// Every /api route except sign-in, sign-out, register, the password reset
+// flow and the session check needs a session; a 401 from any other route
+// means the session ended (expired, signed out elsewhere, password changed).
+// AuthProvider listens and sends the user to /login with a short message.
+
+const unauthorizedListeners = new Set<() => void>()
+
+/** Called when a request that needs a session answers 401. Returns an unsubscribe function. */
+export function onUnauthorized(listener: () => void): () => void {
+  unauthorizedListeners.add(listener)
+  return () => unauthorizedListeners.delete(listener)
+}
+
+/** The auth routes answer 401 as part of their job (wrong password, not signed in yet): not a session expiry. */
+export function reportUnauthorized(path: string): void {
+  if (path.replace(/^\/?(api\/)?/, '').startsWith('auth/')) return
+  unauthorizedListeners.forEach((listener) => listener())
+}
+
+async function toApiError(response: Response, path: string): Promise<ApiError> {
+  if (response.status === 401) reportUnauthorized(path)
   let message = `${response.status} ${response.statusText}`
   let code: string | undefined
   let fields: Record<string, string> | undefined
@@ -114,7 +135,7 @@ export async function apiSend<T>(method: 'POST' | 'PATCH', path: string, body?: 
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  if (!response.ok) throw await toApiError(response)
+  if (!response.ok) throw await toApiError(response, path)
   return (await response.json()) as T
 }
 
@@ -126,7 +147,7 @@ export async function apiGet<T>(path: string, params: Record<string, string | nu
   }
   const query = search.toString()
   const response = await fetch(`/api/${path}${query ? `?${query}` : ''}`, { signal, credentials: 'same-origin', headers: { Accept: 'application/json' } })
-  if (!response.ok) throw await toApiError(response)
+  if (!response.ok) throw await toApiError(response, path)
   return (await response.json()) as T
 }
 

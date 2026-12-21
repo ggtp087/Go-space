@@ -6,8 +6,8 @@ import { ApiError } from '../data/api/client'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useAuth } from '../state/AuthContext'
 
-/** Router state other pages pass to /login: `registered` after sign-up, `passwordReset` after a password reset, `from` = the page to return to. */
-export type LoginLocationState = { registered?: boolean; passwordReset?: boolean; from?: string } | null
+/** Router state other pages pass to /login: `registered` after sign-up, `passwordReset` after a password reset, `expired` when the session ended, `from` = the page to return to. */
+export type LoginLocationState = { registered?: boolean; passwordReset?: boolean; from?: string; expired?: boolean } | null
 
 type LoginError = 'fieldsRequired' | 'invalidCredentials' | 'rateLimited' | 'requestFailed'
 
@@ -51,6 +51,11 @@ export function LoginPage() {
       <h2 className="text-2xl font-bold text-ink">{t.auth.login.title}</h2>
       <p className="mb-7 mt-1.5 text-[13.5px] leading-relaxed text-slate">{t.auth.login.subtitle}</p>
 
+      {state?.expired && !error && (
+        <p role="status" className="mb-5 rounded-[9px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] font-semibold text-amber-900" data-session-expired>
+          {t.auth.login.sessionExpired}
+        </p>
+      )}
       {(state?.registered || state?.passwordReset) && !error && (
         <p role="status" className="mb-5 rounded-[9px] border border-green-100 bg-green-50 px-3.5 py-2.5 text-[13px] font-semibold text-green-800">
           {state.passwordReset ? t.auth.login.passwordResetDone : t.auth.login.accountCreated}

@@ -32,6 +32,17 @@ button; there is no fallback data.
 
 ## Endpoints
 
+**Every endpoint needs a session** (the `gospace_session` cookie) except the
+public list in `src/auth.ts` (`PUBLIC_API_ROUTES`): `GET /api/health`,
+`GET /api/auth/me`, `POST /api/auth/login`, `POST /api/auth/logout`,
+`POST /api/auth/register` with its lookups `GET /api/departments` and
+`GET /api/positions`, `POST /api/auth/forgot-password` and
+`POST /api/auth/reset-password`. One middleware (`requireApiSession`) is
+mounted on `/api` before every router, so a route added later is locked
+unless it is added to that list; `test/apiAuth.test.ts` walks every
+registered route and checks it. Without a session: 401 `UNAUTHENTICATED`
+(unknown paths too). The web app sends the user to `/login` on any such 401.
+
 Years are limited to `MIN_YEAR`–`MAX_YEAR` (2017–2025, `src/yearRange.ts`). Any
 `year=` outside that range returns 400. Later analysis rows stay in the database
 but are never served. A year inside the range without results is a data error (500).

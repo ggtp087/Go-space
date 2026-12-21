@@ -82,12 +82,43 @@ export async function sessionUserId(req: Request): Promise<number | null> {
 
 export type AuthedRequest = Request & { userId: number }
 
-/** 401 unless a valid session cookie is present; sets req.userId. */
+/** 401 unless a valid session cookie is present; sets req.userId (checked once per request). */
 export async function requireAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  if ((req as Partial<AuthedRequest>).userId) return next()
   const userId = await sessionUserId(req)
   if (userId === null) throw new HttpError(401, 'Not signed in', 'UNAUTHENTICATED')
   ;(req as AuthedRequest).userId = userId
   next()
+}
+
+/**
+ * The only API routes that answer without a session ("METHOD /path" under
+ * /api): signing in and out, the session check the app starts with,
+ * registering (the register page is public, with its two lookups), the
+ * password reset flow, and the health check. Everything else, including any
+ * route added later, needs a session (requireApiSession).
+ */
+export const PUBLIC_API_ROUTES: ReadonlySet<string> = new Set([
+  'GET /health',
+  'GET /auth/me',
+  'POST /auth/login',
+  'POST /auth/logout',
+  'POST /auth/register',
+  'GET /departments',
+  'GET /positions',
+  'POST /auth/forgot-password',
+  'POST /auth/reset-password',
+])
+
+export function isPublicApiRoute(method: string, path: string): boolean {
+  const m = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase()
+  return PUBLIC_API_ROUTES.has(`${m} ${path.replace(/\/+$/, '') || '/'}`)
+}
+
+/** Mounted on /api before every router: default-deny, so a new route is locked unless it is added to PUBLIC_API_ROUTES. */
+export async function requireApiSession(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (isPublicApiRoute(req.method, req.path)) return next()
+  return requireAuth(req, res, next)
 }
 
 // --- Validation (mirrors the client: src/i18n/nameValidation.ts, the password forms)
