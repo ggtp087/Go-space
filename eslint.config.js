@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', '.tmp', 'server/dist']),
+  // Build output, coverage reports and the Playwright browsers (server/.playwright) are not our code.
+  globalIgnores(['dist', '.tmp', 'server/dist', 'coverage', 'server/coverage', 'server/.playwright', 'precompute/.pydeps']),
   {
     files: ['**/*.{ts,tsx}'],
     ignores: ['server/**'],
