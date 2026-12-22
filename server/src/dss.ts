@@ -19,9 +19,11 @@ export function priorityLabel(accessPct: number, shareOpsPct: number, medianShar
 }
 
 // DSS function 4 — gap to targets.
-//   access target: set by the user (0-100 %), Eq. 2.4 access %; default 50 =
-//                 Green Bangkok 2030 (BMA, Environment Department): 50% of
-//                 people within 400 m of public green space by 2030
+//   access target: set by the user (0-100 %), Eq. 2.4 access %; default 50,
+//                 adapted from Green Bangkok 2030 (BMA, Environment Department),
+//                 whose target is public green space within 400 m covering at
+//                 least 50% of Bangkok's area; GO SPAce applies the figure to
+//                 the share of people within a 400 m walk
 //   800 m access: (population_with_access + people in dss_gap_grid cells with
 //                 distance_m <= 800) / total_population — walking distance to
 //                 the nearest OPS from the Gap Grid (15-minute park distance)

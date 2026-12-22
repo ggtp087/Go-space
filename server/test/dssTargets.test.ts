@@ -114,7 +114,7 @@ describe('GET /api/dss/targets', () => {
     expect(sumNeeded).toBeCloseTo(totals.people_needed, 3) // at 100% nobody is over the target
   })
 
-  it('defaults to the Green Bangkok 2030 target of 50%', async () => {
+  it('defaults to 50% (adapted from Green Bangkok 2030)', async () => {
     const res = await request(app).get('/api/dss/targets?year=2025&area=bangkok').set('Cookie', cookie)
     expect(res.status).toBe(200)
     expect(res.body.target_pct).toBe(50)

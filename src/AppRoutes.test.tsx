@@ -163,7 +163,7 @@ describe('/dss when signed in', () => {
     expect(await screen.findByRole('heading', { name: 'Sub-districts where people without access rose by 500 or more' })).toBeTruthy()
   })
 
-  it('uses the Green Bangkok 2030 default of 50% when the URL has no target', async () => {
+  it('uses the default of 50% (adapted from Green Bangkok 2030) when the URL has no target', async () => {
     stubApi(true)
     renderAt('/dss?tab=targets')
     expect(((await screen.findByLabelText('Access target (%)')) as HTMLInputElement).value).toBe('50')

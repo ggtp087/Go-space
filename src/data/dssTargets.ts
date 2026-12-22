@@ -57,7 +57,7 @@ export type TargetsResponse = {
   subdistricts: TargetSubdistrictRow[]
 }
 
-/** Green Bangkok 2030 (BMA): 50% of people within 400 m of public green space by 2030. */
+/** Default 50%, adapted from Green Bangkok 2030 (BMA), whose target is public green space within 400 m covering at least 50% of Bangkok's area; here it applies to the share of people within a 400 m walk. */
 export const DEFAULT_TARGET_PCT = 50
 
 const targetsCache = createResourceCache((key) => {
