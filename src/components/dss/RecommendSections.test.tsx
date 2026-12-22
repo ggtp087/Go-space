@@ -43,6 +43,16 @@ describe('sub-district recommendations', () => {
     expect(document.querySelector('[data-rec-empty]')?.textContent).toBe('ไม่มีกริดวิกฤต จึงไม่มีจุดแนะนำ')
   })
 
+  it('fills every {year} in the subtitle (EN + TH)', () => {
+    renderSection(SUBDISTRICT_FIXTURE, 'en')
+    expect(document.body.textContent).toContain('Top 5 in this sub-district · 2025, over the walking-distance map of 2025')
+    expect(document.body.textContent).not.toContain('{year}')
+    cleanup()
+    renderSection(SUBDISTRICT_FIXTURE, 'th')
+    expect(document.body.textContent).toContain('5 จุดแรกในแขวงนี้ · ปี 2568 บนแผนที่ระยะเดินปี 2568')
+    expect(document.body.textContent).not.toContain('{year}')
+  })
+
   it('lists the sites with the note and assumed size', () => {
     renderSection(SUBDISTRICT_FIXTURE, 'en')
     expect(document.querySelector('[data-rec-empty]')).toBeNull()

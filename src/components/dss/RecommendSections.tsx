@@ -114,7 +114,7 @@ export function SubdistrictRecommendations({ code, name }: { code: string; name:
     <Card
       className="mt-6"
       title={t.dss.recTitleSubdistrict}
-      subtitle={t.dss.recSubtitleSubdistrict.replace('{year}', yearText)}
+      subtitle={t.dss.recSubtitleSubdistrict.replaceAll('{year}', yearText)}
       info={<RecommendInfo data={data} />}
     >
       {body}
