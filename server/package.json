@@ -11,7 +11,8 @@
     "migrate": "tsx src/migrate.ts",
     "test": "vitest run",
     "browsers:install": "PLAYWRIGHT_BROWSERS_PATH=\"$(dirname \"$npm_package_json\")/.playwright\" playwright-core install --only-shell chromium",
-    "mail:test": "tsx src/mailTest.ts"
+    "mail:test": "tsx src/mailTest.ts",
+    "coverage": "vitest run --coverage"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -33,6 +34,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "supertest": "^7.3.2",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

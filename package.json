@@ -12,7 +12,10 @@
     "lint": "eslint .",
     "test": "vitest run --dir src && npm run test:precompute && npm --prefix server test",
     "preview": "vite preview",
-    "test:precompute": "python3 -m unittest discover -s precompute/dss -p 'test_*.py'"
+    "test:precompute": "python3 -m unittest discover -s precompute/dss -p 'test_*.py'",
+    "coverage": "npm run coverage:web && npm run coverage:precompute && npm --prefix server run coverage",
+    "coverage:web": "vitest run --dir src --coverage",
+    "coverage:precompute": "PYTHONPATH=precompute/.pydeps python3 -m coverage run --rcfile=precompute/.coveragerc -m unittest discover -s precompute/dss -p 'test_*.py' && PYTHONPATH=precompute/.pydeps python3 -m coverage report --rcfile=precompute/.coveragerc"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "^5.3.1",
@@ -32,6 +35,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "concurrently": "^9.2.5",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",

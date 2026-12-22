@@ -34,3 +34,9 @@ __pycache__/
 
 # Headless Chromium for PDF reports (npm --prefix server run browsers:install)
 server/.playwright/
+
+# Coverage reports and the Python coverage tool (npm run coverage)
+coverage/
+server/coverage/
+precompute/.pydeps/
+.coverage

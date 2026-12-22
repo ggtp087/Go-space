@@ -1,0 +1,11 @@
+# coverage.py for the precompute tests: npm run coverage:precompute
+# (coverage.py goes into precompute/.pydeps, gitignored; see precompute/requirements-dev.txt).
+[run]
+branch = True
+source = precompute/dss
+omit = precompute/dss/test_*.py
+data_file = coverage/python/.coverage
+
+[report]
+show_missing = False
+skip_empty = True

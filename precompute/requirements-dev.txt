@@ -1,0 +1,4 @@
+# Coverage for the precompute tests (npm run coverage:precompute), installed
+# next to the code rather than into the system Python:
+#   python3 -m pip install --target precompute/.pydeps -r precompute/requirements-dev.txt
+coverage==7.18.0
