@@ -156,6 +156,56 @@ stored lists (ranks, cumulative chain, greedy order, assumed size, the 20
 citywide gains = uncovered people inside the union of their service areas)
 and the API.
 
+## Recommended sites per district (DSS function 3, district level) — `recommend_district.py`
+
+A top 5 for every district with critical cells, **2025 only**, built with the
+same candidates, service areas, assumed park size (1,110.2 m²) and greedy as
+`recommend.py`. A district list cannot be made by merging its sub-districts'
+lists: in 13 of 46 districts that would count people twice (up to 2,588 in
+Bang Bon).
+
+- **Candidates**: the road nodes of the district's critical cells (its own
+  top 500 by first-round gain). A site's sub-district is the sub-district of
+  its critical cell's point.
+- **Objective**: uncovered 2025 people gained **inside the district**
+  (`people_gained_district`). Everyone a pick reaches, wherever they live, is
+  stored too (`people_gained`) and removed from what is left to gain, so
+  nobody is counted twice (the script aborts otherwise).
+- **Figures** (`recommend_rules.py`, `DistrictListFigures`): district access
+  % (Eq. 2.4) and share of OPS % (Eq. 2.1, one assumed park per pick) before →
+  after, from sums, cumulative *if built in this order*; Bangkok access adds
+  everyone reached.
+
+### What it writes
+
+Only `spatial.dss_district_recommendations` (DDL in
+`recommend_district_schema.sql`, `CREATE … IF NOT EXISTS`). Each run
+**TRUNCATEs that table only** and refills it in one transaction, so it can be
+re-run; `spatial.dss_recommendations` and every other table are only read.
+Backup before a re-run:
+
+```sh
+pg_dump "$DATABASE_URL" -t 'spatial.dss_*' -Fc \
+  -f ~/Downloads/Go-space-backups/dss_tables_$(date +%Y%m%d_%H%M%S).dump
+```
+
+### Run
+
+```sh
+PYTHONHOME=~/.cache/gospace-qgis-python "$QGIS/MacOS/python3.12" -s -P precompute/dss/recommend_district.py
+```
+
+Runtime: about 7 minutes (almost all of it the service areas of the 20,568
+candidate nodes, as in `recommend.py`). 230 rows (46 districts × 5; the other
+4 districts have no critical cells), about 1 MB.
+
+### Tests
+
+`test_recommend_district_rules.py` (plain Python, part of `npm test`) checks
+that the list follows people inside the district, nobody is counted twice,
+and the cumulative figures. `server/test/dssDistrict.test.ts` checks the
+stored lists and the API.
+
 ## What changed since last year (DSS function 5) — `access_change.py`
 
 For every year Y from 2018 to 2025 and every sub-district, the change in
