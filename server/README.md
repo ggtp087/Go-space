@@ -125,11 +125,25 @@ missing, and only with `NODE_ENV=development` (set by `npm run dev`) the link
 is printed to the server console instead; never in production. Tests never
 send mail (a fake transport captures it).
 
+### Decision support (signed in)
+
+Sub-district level by default; every function also works for the 50
+districts (sums of their sub-districts, then divided; `src/dssDistrict.ts`).
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/dss/priority?year=[&level=district]` | sub-districts (or districts) ranked by people without access, with the cause label (median share of the 180 sub-districts, or of the 50 districts) and, for a district, how many of its sub-districts carry each label |
+| `GET /api/dss/gap-grid?year=&subdistrict=` or `&district=` | a sub-district's cells, or a district's cells dissolved by distance class and critical flag (cached in memory); people per class add up to people without access |
+| `GET /api/dss/recommendations?scope=citywide\|subdistrict\|district[&subdistrict=\|&district=]` | 2025 only: the citywide top 20, a sub-district's top 5, or a district's top 5 (`spatial.dss_district_recommendations`, picked for people gained inside the district) |
+| `GET /api/dss/targets?year=&area=&target=` | gap to the access target; Bangkok also lists the 50 districts; a sub-district or district in 2025 gets the path to the target through its own sites |
+| `GET /api/dss/alerts?year=[&level=district]` | people without access rose by ≥ 500 (sub-districts) or ≥ 1,000 (districts) |
+| `GET /api/dss/change?year=&subdistrict=` or `&district=` | the change from the previous year split into OPS and population (a district: from summed people) |
+
 ### Reports (PDF)
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/reports/aggregates?area=&year=` | signed in; the report's area figures: Gap Grid classes summed over the area, people without access, and the change from the previous year split into OPS and population (summed people of `dss_access_change`, access recomputed from the sums; a sub-district gives the same split as `/api/dss/change`); for a district in 2025, each sub-district's first recommended site |
+| `GET /api/reports/aggregates?area=&year=` | signed in; the report's area figures: Gap Grid classes summed over the area, people without access, and the change from the previous year split into OPS and population (summed people of `dss_access_change`, access recomputed from the sums; a sub-district gives the same split as `/api/dss/change`; its alert is at 500 people, a district's at 1,000) |
 | `POST /api/reports/pdf` | signed in; body `{ scope: subdistrict\|district\|bangkok, code, year, lang: en\|th }` (Bangkok's code is `bangkok`); returns `application/pdf` named `GO-SPAce_<scope>_<code>_<year>_<lang>.pdf`; 429 `RATE_LIMITED` after 5 per minute or 30 per hour per user; 503 `BUSY` while 2 reports are rendering; 504 after 45 s |
 
 The PDF is the web app's print route (`/reports/print?scope=&code=&year=&lang=`,

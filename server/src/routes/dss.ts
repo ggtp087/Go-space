@@ -3,6 +3,7 @@ import { requireAuth } from '../auth.js'
 import { query } from '../db.js'
 import {
   DEFAULT_ACCESS_TARGET_PCT,
+  DISTRICT_UNSERVED_RISE_ALERT,
   GREEN_BANGKOK_SQM_PER_PERSON,
   isUnservedAlert,
   isValidTargetText,
@@ -16,6 +17,7 @@ import {
   WALK_800_M,
   type PriorityLabel,
 } from '../dss.js'
+import { districtChanges, districtGapGrid, districtPriority, districtRecommendationsComputed, districtSites, findDistrict } from '../dssDistrict.js'
 import { badRequest, HttpError, parseAreaCode, parseEnum, parseInteger } from '../validate.js'
 import { DEFAULT_YEAR, MIN_YEAR } from '../yearRange.js'
 import { resolveYear } from '../years.js'
@@ -71,6 +73,21 @@ const BANGKOK_SQL = `
 
 type LabelKey = PriorityLabel | 'none'
 
+export const DSS_LEVELS = ['subdistrict', 'district'] as const
+
+/** An optional 4-digit district code parameter. */
+function parseDistrictCode(value: unknown, name = 'district'): string {
+  const code = parseAreaCode(value, name)
+  if (!/^\d{4}$/.test(code)) throw badRequest(`${name} must be a 4-digit district code`)
+  return code
+}
+
+async function requireDistrict(code: string) {
+  const district = await findDistrict(code)
+  if (!district) throw new HttpError(404, `Unknown district ${code}`)
+  return district
+}
+
 /**
  * GET /api/dss/priority?year=&district= — signed in only.
  * Sub-districts ranked by people without access (city-wide rank, plus the
@@ -81,6 +98,22 @@ type LabelKey = PriorityLabel | 'none'
  */
 dssRouter.get('/dss/priority', requireAuth, async (req, res) => {
   const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
+  const level = parseEnum(req.query.level, 'level', DSS_LEVELS, 'subdistrict')
+  if (level === 'district') {
+    if (req.query.district !== undefined) throw badRequest('district cannot be combined with level=district')
+    const info = await resolveYear(year)
+    const [result, [bangkok]] = await Promise.all([districtPriority(info.assessment_id), query('dss bangkok', BANGKOK_SQL, [info.assessment_id])])
+    res.json({
+      year,
+      level,
+      district: null,
+      criteria: { low_access_below_pct: LOW_ACCESS_BELOW_PCT, median_share_ops_pct: result.median },
+      bangkok,
+      labels: result.labels,
+      rows: result.rows,
+    })
+    return
+  }
   let district: string | null = null
   if (req.query.district !== undefined && req.query.district !== '') {
     district = parseAreaCode(req.query.district, 'district')
@@ -120,6 +153,7 @@ dssRouter.get('/dss/priority', requireAuth, async (req, res) => {
 
   res.json({
     year,
+    level,
     district,
     criteria: { low_access_below_pct: LOW_ACCESS_BELOW_PCT, median_share_ops_pct: median },
     bangkok,
@@ -162,7 +196,40 @@ const SERVICE_AREA_SIMPLIFY_M = 5
  */
 dssRouter.get('/dss/gap-grid', requireAuth, async (req, res) => {
   const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
-  if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required')
+  if (req.query.district !== undefined && req.query.district !== '') {
+    if (req.query.subdistrict !== undefined) throw badRequest('give either subdistrict or district, not both')
+    const district = await requireDistrict(parseDistrictCode(req.query.district))
+    const info = await resolveYear(year)
+    const [threshold] = await query<{ p75_population: number }>('dss gap threshold', 'select p75_population from spatial.dss_gap_thresholds where analysis_id = $1', [
+      info.analysis_id,
+    ])
+    if (!threshold) throw new HttpError(500, `Gap grid not computed for ${year} (run precompute/dss/gap_grid.py)`)
+    const { area, classRows, shapes } = await districtGapGrid(info.analysis_id, info.assessment_id, district)
+    const classes = GAP_CLASSES.map((c) => {
+      const row = classRows.find((r) => r.distance_class === c.class)
+      return { ...c, cells: row?.cells ?? 0, population: row?.population ?? 0, critical_cells: row?.critical_cells ?? 0, critical_population: row?.critical_population ?? 0 }
+    })
+    res.json({
+      year,
+      level: 'district',
+      district: {
+        code: district.district_code,
+        name_en: district.district_name_en,
+        name_th: district.district_name_th,
+        total_population: area.total_population,
+        people_without_access: area.total_population - area.population_with_access,
+      },
+      threshold: { p75_population: threshold.p75_population },
+      classes,
+      people_outside: classes.reduce((sum, c) => sum + c.population, 0),
+      critical_population: classes.reduce((sum, c) => sum + c.critical_population, 0),
+      service_area: area.service_area,
+      // Dissolved by distance class and critical flag (the cells themselves are on each sub-district's page).
+      shapes,
+    })
+    return
+  }
+  if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required (or district)')
   const code = parseAreaCode(req.query.subdistrict, 'subdistrict')
   if (!/^\d{6}$/.test(code)) throw badRequest('subdistrict must be a 6-digit sub-district code')
   const info = await resolveYear(year)
@@ -261,7 +328,7 @@ dssRouter.get('/dss/gap-grid', requireAuth, async (req, res) => {
 
 /** The only year with recommendations. */
 export const RECOMMEND_YEAR = 2025
-export const RECOMMEND_SCOPES = ['citywide', 'subdistrict'] as const
+export const RECOMMEND_SCOPES = ['citywide', 'subdistrict', 'district'] as const
 const RECOMMEND_SERVICE_AREA_SIMPLIFY_M = 2
 
 type RecommendationRow = {
@@ -299,6 +366,72 @@ type RecommendationRow = {
  */
 dssRouter.get('/dss/recommendations', requireAuth, async (req, res) => {
   const scope = parseEnum(req.query.scope, 'scope', RECOMMEND_SCOPES, 'citywide')
+  if (scope === 'district') {
+    if (req.query.subdistrict !== undefined) throw badRequest('subdistrict is only used with scope=subdistrict')
+    if (req.query.district === undefined || req.query.district === '') throw badRequest('district is required when scope=district')
+    const district = await requireDistrict(parseDistrictCode(req.query.district))
+    const info = await resolveYear(RECOMMEND_YEAR)
+    if (!(await districtRecommendationsComputed(info.analysis_id)))
+      throw new HttpError(500, `District recommendations not computed for ${RECOMMEND_YEAR} (run precompute/dss/recommend_district.py)`)
+    const [priority, sites, [critical], [subdistrictMedian]] = await Promise.all([
+      districtPriority(info.assessment_id),
+      districtSites(info.analysis_id, district.district_id),
+      query<{ cells: number }>(
+        'dss district critical',
+        `select count(*)::int as cells from spatial.dss_gap_grid g join spatial.subdistricts s on s.subdistrict_id = g.subdistrict_id
+          where g.analysis_id = $1 and g.is_critical and s.district_id = $2`,
+        [info.analysis_id, district.district_id],
+      ),
+      query<{ median: number; assumed: number; method: string | null }>(
+        'dss district recommend summary',
+        `select (select percentile_cont(0.5) within group (order by share_ops_pct) from spatial.assessment_results where assessment_id = $1) as median,
+                (select assumed_area_sqm from spatial.dss_district_recommendations where analysis_id = $2 limit 1) as assumed,
+                (select method from spatial.dss_district_recommendations where analysis_id = $2 limit 1) as method`,
+        [info.assessment_id, info.analysis_id],
+      ),
+    ])
+    const row = priority.rows.find((r) => r.district_code === district.district_code)!
+    const siteLabels = await query<{ subdistrict_code: string; access_pct: number; share_ops_pct: number }>(
+      'dss district site sub-districts',
+      `select s.subdistrict_code, ar.access_pct, ar.share_ops_pct from spatial.assessment_results ar join spatial.subdistricts s on s.subdistrict_id = ar.subdistrict_id
+        where ar.assessment_id = $1 and s.subdistrict_code = any($2::text[])`,
+      [info.assessment_id, sites.map((x) => x.subdistrict_code)],
+    )
+    const sdLabel = new Map(siteLabels.map((r) => [r.subdistrict_code, priorityLabel(r.access_pct, r.share_ops_pct, subdistrictMedian.median)]))
+    res.json({
+      year: RECOMMEND_YEAR,
+      scope,
+      district: {
+        code: district.district_code,
+        name_en: district.district_name_en,
+        name_th: district.district_name_th,
+        access_pct: row.access_pct,
+        share_ops_pct: row.share_ops_pct,
+        label: row.label,
+      },
+      critical_cells: critical.cells,
+      assumed_area_sqm: subdistrictMedian.assumed,
+      method: subdistrictMedian.method,
+      criteria: { low_access_below_pct: LOW_ACCESS_BELOW_PCT, median_share_ops_pct: priority.median },
+      sites: sites.map((x) => ({
+        rank: x.rank,
+        subdistrict: { code: x.subdistrict_code, name_en: x.subdistrict_name_en, name_th: x.subdistrict_name_th, label: sdLabel.get(x.subdistrict_code) ?? null },
+        point: [x.lon, x.lat],
+        snap_m: x.snap_m,
+        people_gained: x.people_gained,
+        people_gained_district: x.people_gained_district,
+        district_access_before: x.district_access_before,
+        district_access_after: x.district_access_after,
+        bangkok_access_before: x.bangkok_access_before,
+        bangkok_access_after: x.bangkok_access_after,
+        share_before: x.share_before,
+        share_after: x.share_after,
+      })),
+      service_areas: { type: 'FeatureCollection', features: sites.map((x) => ({ type: 'Feature', geometry: x.service_area, properties: { rank: x.rank } })) },
+    })
+    return
+  }
+  if (req.query.district !== undefined) throw badRequest('district is only used with scope=district')
   let code: string | null = null
   if (scope === 'subdistrict') {
     if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required when scope=subdistrict')
@@ -502,10 +635,43 @@ dssRouter.get('/dss/targets', requireAuth, async (req, res) => {
   if (level === 'district') name = { en: rows[0].district_name_en, th: rows[0].district_name_th }
   if (level === 'subdistrict') name = { en: rows[0].subdistrict_name_en, th: rows[0].subdistrict_name_th }
 
+  // Bangkok: the 50 districts with the same measures (sums first), for the district view.
+  let districts: unknown[] = []
+  let districtMedian: number | null = null
+  if (level !== 'subdistrict') {
+    const byDistrict = new Map<string, TargetDbRow[]>()
+    for (const row of rows) byDistrict.set(row.district_code, [...(byDistrict.get(row.district_code) ?? []), row])
+    const summed = [...byDistrict.values()].map((list) => {
+      const add = (key: 'total_population' | 'population_with_access' | 'ops_area_sqm' | 'people_within_800m_outside') => list.reduce((t, r) => t + r[key], 0)
+      return { first: list[0], figures: { total_population: add('total_population'), population_with_access: add('population_with_access'), ops_area_sqm: add('ops_area_sqm'), people_within_800m_outside: add('people_within_800m_outside') } }
+    })
+    if (level === 'bangkok') {
+      const priority = await districtPriority(info.assessment_id)
+      districtMedian = priority.median
+      const label = new Map(priority.rows.map((r) => [r.district_code, r.label]))
+      districts = summed
+        .map(({ first, figures }) => ({
+          district_code: first.district_code,
+          district_name_en: first.district_name_en,
+          district_name_th: first.district_name_th,
+          label: label.get(first.district_code) ?? null,
+          ...targetMeasures(figures, target),
+        }))
+        .sort((a, b) => a.district_code.localeCompare(b.district_code))
+    }
+  }
+
   let path: Record<string, unknown>
-  if (level !== 'subdistrict') path = { available: false, reason: 'level' }
+  if (level === 'bangkok') path = { available: false, reason: 'level' }
   else if (year !== RECOMMEND_YEAR) path = { available: false, reason: 'year' }
-  else {
+  else if (level === 'district') {
+    const district = (await findDistrict(area))!
+    const [priority, sites] = await Promise.all([districtPriority(info.assessment_id), districtSites(info.analysis_id, district.district_id)])
+    const row = priority.rows.find((r) => r.district_code === area)!
+    // The district's sites, in their order, by people gained inside the district.
+    const steps = sites.map((x) => ({ rank: x.rank, people_gained: x.people_gained_district, subdistrict_access_after: x.district_access_after }))
+    path = { available: true, label: row.label, sites: steps, ...pathToTarget(totals.access_pct, steps, target) }
+  } else {
     const sites = await query<{ rank: number; people_gained: number; subdistrict_access_after: number }>(
       'dss targets path',
       `select rank, people_gained, subdistrict_access_after from spatial.dss_recommendations
@@ -525,6 +691,8 @@ dssRouter.get('/dss/targets', requireAuth, async (req, res) => {
     totals,
     path,
     subdistricts,
+    districts,
+    district_median_share_ops_pct: districtMedian,
   })
 })
 
@@ -568,11 +736,13 @@ function changeRow(row: ChangeDbRow) {
   return { ...row, rise: unservedRise(row.people_without_prev, row.people_without_now), alert: isUnservedAlert(row.people_without_prev, row.people_without_now) }
 }
 
-function changeMeta(year: number) {
+function changeMeta(year: number, level: (typeof DSS_LEVELS)[number] = 'subdistrict') {
   return {
     year,
+    level,
     previous_year: year > MIN_YEAR ? year - 1 : null,
-    threshold_people: UNSERVED_RISE_ALERT,
+    // Sub-districts alert at 500 people, districts at 1,000 (researcher-defined).
+    threshold_people: level === 'district' ? DISTRICT_UNSERVED_RISE_ALERT : UNSERVED_RISE_ALERT,
     unknown_opening_year_note: year === UNKNOWN_OPENING_YEAR,
   }
 }
@@ -590,12 +760,20 @@ async function requireChangeComputed(analysisId: number, year: number) {
  */
 dssRouter.get('/dss/alerts', requireAuth, async (req, res) => {
   const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
+  const level = parseEnum(req.query.level, 'level', DSS_LEVELS, 'subdistrict')
   const info = await resolveYear(year)
   if (year <= MIN_YEAR) {
-    res.json({ ...changeMeta(year), alerts: [] })
+    res.json({ ...changeMeta(year, level), alerts: [] })
     return
   }
   await requireChangeComputed(info.analysis_id, year)
+  if (level === 'district') {
+    const alerts = (await districtChanges(info.analysis_id, null))
+      .filter((row) => row.alert)
+      .sort((a, b) => b.rise - a.rise || a.district_code.localeCompare(b.district_code))
+    res.json({ ...changeMeta(year, level), alerts })
+    return
+  }
   const rows = await query<ChangeDbRow>('dss alerts', CHANGE_SQL, [info.analysis_id])
   const alerts = rows
     .map(changeRow)
@@ -612,7 +790,21 @@ dssRouter.get('/dss/alerts', requireAuth, async (req, res) => {
  */
 dssRouter.get('/dss/change', requireAuth, async (req, res) => {
   const year = req.query.year === undefined ? DEFAULT_YEAR : parseInteger(req.query.year, 'year')
-  if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required')
+  if (req.query.district !== undefined && req.query.district !== '') {
+    if (req.query.subdistrict !== undefined) throw badRequest('give either subdistrict or district, not both')
+    const district = await requireDistrict(parseDistrictCode(req.query.district))
+    const info = await resolveYear(year)
+    if (year <= MIN_YEAR) {
+      res.json({ ...changeMeta(year, 'district'), change: null })
+      return
+    }
+    await requireChangeComputed(info.analysis_id, year)
+    const [row] = await districtChanges(info.analysis_id, district.district_code)
+    if (!row) throw new HttpError(500, `Data integrity: no access change for district ${district.district_code} in ${year}`)
+    res.json({ ...changeMeta(year, 'district'), change: row })
+    return
+  }
+  if (req.query.subdistrict === undefined || req.query.subdistrict === '') throw badRequest('subdistrict is required (or district)')
   const code = parseAreaCode(req.query.subdistrict, 'subdistrict')
   if (!/^\d{6}$/.test(code)) throw badRequest('subdistrict must be a 6-digit sub-district code')
   const info = await resolveYear(year)

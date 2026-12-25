@@ -2,13 +2,13 @@ import { Router, type Request, type Response } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { logActivity, requireAuth, SESSION_COOKIE, type AuthedRequest } from '../auth.js'
 import { appPool, query } from '../db.js'
-import { isUnservedAlert, UNKNOWN_OPENING_YEAR, UNSERVED_RISE_ALERT, unservedRise } from '../dss.js'
+import { changeFromSums, DISTRICT_UNSERVED_RISE_ALERT, isUnservedAlert, UNKNOWN_OPENING_YEAR, UNSERVED_RISE_ALERT } from '../dss.js'
 import { RenderTimeoutError, ReportPageError, type ReportRenderer } from '../report/renderer.js'
 import { REPORT_LANGUAGES, REPORT_SCOPES, reportFileName, type ReportRequest } from '../report/requestPolicy.js'
 import { badRequest, HttpError, parseAreaCode, parseInteger } from '../validate.js'
 import { isYearInRange, MAX_YEAR, MIN_YEAR } from '../yearRange.js'
 import { resolveYear } from '../years.js'
-import { GAP_CLASSES, RECOMMEND_YEAR } from './dss.js'
+import { GAP_CLASSES } from './dss.js'
 
 // Report generation (/reports): the PDF endpoint and the figures the report
 // needs that no other endpoint gives for a district or Bangkok. Read-only on
@@ -57,7 +57,7 @@ const AREA_JOIN = 'join spatial.subdistricts s on s.subdistrict_id = x.subdistri
  * previous year with its split, from the summed people of
  * spatial.dss_access_change (access recomputed from the sums, never an
  * average of percentages). A sub-district gives the same split as
- * /api/dss/change.
+ * /api/dss/change; its alert is at 500 people, a district's at 1,000.
  */
 export async function reportAggregates(code: string, year: number) {
   const area = await findArea(code)
@@ -103,9 +103,7 @@ export async function reportAggregates(code: string, year: number) {
       [info.analysis_id, ...filter.params],
     )
     if (!sums || sums.n === 0) throw new HttpError(500, `Access change not computed for ${year} (run precompute/dss/access_change.py)`)
-    const accessPrev = ((sums.tp - sums.wp) / sums.tp) * 100
-    const accessCf = ((sums.tp - sums.wc) / sums.tp) * 100
-    const accessNow = ((sums.tn - sums.wn) / sums.tn) * 100
+    const alertAt = area.level === 'subdistrict' ? UNSERVED_RISE_ALERT : DISTRICT_UNSERVED_RISE_ALERT
     change = {
       // Same shape as /api/dss/change, so the web reuses its split and cause sentence.
       subdistrict_code: area.code,
@@ -114,44 +112,16 @@ export async function reportAggregates(code: string, year: number) {
       district_code: area.district_code ?? area.code,
       district_name_en: area.district_name_en ?? area.name_en,
       district_name_th: area.district_name_th ?? area.name_th,
-      total_population_prev: sums.tp,
-      total_population_now: sums.tn,
-      people_without_prev: sums.wp,
-      people_without_counterfactual: sums.wc,
-      people_without_now: sums.wn,
-      access_prev: accessPrev,
-      access_counterfactual: accessCf,
-      access_now: accessNow,
-      effect_ops: accessCf - accessPrev,
-      effect_population: accessNow - accessCf,
-      effect_ops_people: sums.wc - sums.wp,
-      effect_population_people: sums.wn - sums.wc,
-      rise: unservedRise(sums.wp, sums.wn),
-      // The alert rule is defined per sub-district; districts and Bangkok list their sub-districts' alerts instead.
-      alert: area.level === 'subdistrict' && isUnservedAlert(sums.wp, sums.wn),
+      ...changeFromSums(sums),
+      // Sub-districts alert at 500, districts at 1,000; Bangkok lists the year's alerts instead.
+      alert: area.level !== 'bangkok' && isUnservedAlert(sums.wp, sums.wn, alertAt),
     }
-  }
-
-  // For a district in 2025: each of its sub-districts' first recommended site.
-  let subdistrict_first_sites: unknown[] = []
-  if (area.level === 'district' && year === RECOMMEND_YEAR) {
-    subdistrict_first_sites = await query(
-      'report first sites',
-      `select s.subdistrict_code, s.subdistrict_name_en, s.subdistrict_name_th, x.people_gained, x.subdistrict_access_before, x.subdistrict_access_after
-         from spatial.dss_recommendations x
-         join spatial.analysis an on an.analysis_id = x.analysis_id and an.analysis_year = $1
-         join spatial.subdistricts s on s.subdistrict_id = x.scope_subdistrict_id
-         join spatial.districts d on d.district_id = s.district_id
-        where x.scope = 'subdistrict' and x.rank = 1 and d.district_code = $2
-        order by x.people_gained desc, s.subdistrict_code`,
-      [RECOMMEND_YEAR, area.code],
-    )
   }
 
   return {
     year,
     previous_year: year > MIN_YEAR ? year - 1 : null,
-    threshold_people: UNSERVED_RISE_ALERT,
+    threshold_people: area.level === 'district' ? DISTRICT_UNSERVED_RISE_ALERT : UNSERVED_RISE_ALERT,
     unknown_opening_year_note: year === UNKNOWN_OPENING_YEAR,
     area: { level: area.level, code: area.code, name_en: area.name_en, name_th: area.name_th },
     total_population: without.total_population,
@@ -163,7 +133,6 @@ export async function reportAggregates(code: string, year: number) {
       critical_population: classes.reduce((n, c) => n + c.critical_population, 0),
     },
     change,
-    subdistrict_first_sites,
   }
 }
 

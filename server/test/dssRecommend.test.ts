@@ -140,7 +140,8 @@ describe('GET /api/dss/recommendations', () => {
   })
 
   it.each([
-    ['scope=district', 'scope must be one of'],
+    ['scope=town', 'scope must be one of'],
+    ['scope=district', 'district is required when scope=district'],
     ['scope=subdistrict', 'subdistrict is required'],
     ['scope=subdistrict&subdistrict=1005', 'subdistrict must be a 6-digit sub-district code'],
     ['scope=subdistrict&subdistrict=abc', 'subdistrict must be'],

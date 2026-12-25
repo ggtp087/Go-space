@@ -119,12 +119,17 @@ describe('GET /api/reports/aggregates', () => {
     expect(agg.body.unknown_opening_year_note).toBe(true)
   })
 
-  it('has no change for 2017, and sites per sub-district only for a district in 2025', async () => {
+  it('has no change for 2017; a district alerts at 1,000 people, a sub-district at 500, Bangkok never', async () => {
     const first = await reportAggregates('bangkok', 2017)
     expect(first.change).toBeNull()
     expect(first.previous_year).toBeNull()
-    expect((await reportAggregates('1026', 2025)).subdistrict_first_sites.length).toBeGreaterThan(0)
-    expect((await reportAggregates('1026', 2024)).subdistrict_first_sites).toEqual([])
+    const nongChok = await reportAggregates('1003', 2025) // +2,441 in 2025
+    expect(nongChok).toMatchObject({ threshold_people: 1000, change: { rise: 2441, alert: true } })
+    const dinDaeng = await reportAggregates('1026', 2025)
+    expect(dinDaeng.change!.rise).toBeLessThan(1000)
+    expect(dinDaeng.change!.alert).toBe(false)
+    expect(await reportAggregates('101704', 2019)).toMatchObject({ threshold_people: 500, change: { rise: 966, alert: true } })
+    expect((await reportAggregates('bangkok', 2025)).change!.alert).toBe(false)
   })
 
   it('every year, every district and Bangkok: access from the sums = assessment_results; Gap Grid people = people without access', async () => {

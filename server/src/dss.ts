@@ -103,6 +103,43 @@ export function unservedRise(peopleWithoutPrev: number, peopleWithoutNow: number
   return Math.round(peopleWithoutNow) - Math.round(peopleWithoutPrev)
 }
 
-export function isUnservedAlert(peopleWithoutPrev: number, peopleWithoutNow: number): boolean {
-  return unservedRise(peopleWithoutPrev, peopleWithoutNow) >= UNSERVED_RISE_ALERT
+export function isUnservedAlert(peopleWithoutPrev: number, peopleWithoutNow: number, threshold = UNSERVED_RISE_ALERT): boolean {
+  return unservedRise(peopleWithoutPrev, peopleWithoutNow) >= threshold
+}
+
+/**
+ * The district alert: a district (about 106,000 people on average, against
+ * about 30,000 for a sub-district) alerts when its people without access, as
+ * whole people, rose by >= 1,000. Researcher-defined, not an official criterion.
+ */
+export const DISTRICT_UNSERVED_RISE_ALERT = 1000
+
+/** Summed people of spatial.dss_access_change for an area (district or Bangkok). */
+export type ChangeSums = { tp: number; tn: number; wp: number; wc: number; wn: number }
+
+/**
+ * The split of an area's change from its summed people (never an average of
+ * percentages): access recomputed from the sums for the previous year, the
+ * counterfactual (previous population, this year's service areas) and this
+ * year; effects = differences, so they add up exactly.
+ */
+export function changeFromSums(s: ChangeSums) {
+  const accessPrev = ((s.tp - s.wp) / s.tp) * 100
+  const accessCf = ((s.tp - s.wc) / s.tp) * 100
+  const accessNow = ((s.tn - s.wn) / s.tn) * 100
+  return {
+    total_population_prev: s.tp,
+    total_population_now: s.tn,
+    people_without_prev: s.wp,
+    people_without_counterfactual: s.wc,
+    people_without_now: s.wn,
+    access_prev: accessPrev,
+    access_counterfactual: accessCf,
+    access_now: accessNow,
+    effect_ops: accessCf - accessPrev,
+    effect_population: accessNow - accessCf,
+    effect_ops_people: s.wc - s.wp,
+    effect_population_people: s.wn - s.wc,
+    rise: unservedRise(s.wp, s.wn),
+  }
 }
