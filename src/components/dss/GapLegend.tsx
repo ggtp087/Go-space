@@ -5,8 +5,8 @@ import { formatYear } from '../../i18n/formatYear'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { gapClassLabel, formatP75 } from './dssText'
 
-/** People per distance class, the critical cells (with the year's P75) and the map symbols. */
-export function GapLegend({ data }: { data: GapGridResponse }) {
+/** People per distance class, the critical cells (with the year's P75) and the map symbols (a sub-district's or a district's grid). */
+export function GapLegend({ data, boundaryLabel }: { data: Pick<GapGridResponse, 'year' | 'classes' | 'people_outside' | 'threshold'>; boundaryLabel?: string }) {
   const { t, language } = useLanguage()
   const yearText = formatYear(data.year, language)
   const byClass = new Map(data.classes.map((c) => [c.class, c]))
@@ -45,7 +45,7 @@ export function GapLegend({ data }: { data: GapGridResponse }) {
         </li>
         <li className="flex items-center gap-2">
           <span className="h-0 w-4 flex-none border-t-2 border-[#374151]" aria-hidden="true" />
-          {t.dss.gapBoundary}
+          {boundaryLabel ?? t.dss.gapBoundary}
         </li>
       </ul>
     </div>

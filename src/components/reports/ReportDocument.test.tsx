@@ -9,6 +9,7 @@ import { CITY_FIXTURE, SUBDISTRICT_FIXTURE } from '../../data/dssRecommendFixtur
 import { TARGETS_BANGKOK_FIXTURE, TARGETS_SUBDISTRICT_FIXTURE } from '../../data/dssTargetsFixture.test-data'
 import { reportSections, type ReportParams } from '../../data/reports'
 import { REPORT_YEARS, reportAggregates, reportResults } from '../../data/reportsFixture.test-data'
+import { DISTRICT_PRIORITY_FIXTURE, DISTRICT_RECS_FIXTURE } from '../../data/dssDistrictFixture.test-data'
 import { FixedLanguageProvider } from '../../i18n/LanguageProvider'
 
 // Leaflet does not lay out in jsdom: the map is a stub that reports ready.
@@ -43,10 +44,10 @@ beforeAll(async () => {
         const level = q('area') === 'bangkok' ? 'bangkok' : q('area').length === 4 ? 'district' : 'subdistrict'
         return json(200, reportAggregates(q('area'), Number(q('year')), level))
       }
-      if (u.pathname === '/api/dss/priority') return json(200, PRIORITY)
+      if (u.pathname === '/api/dss/priority') return json(200, q('level') === 'district' ? DISTRICT_PRIORITY_FIXTURE : PRIORITY)
       if (u.pathname === '/api/dss/targets') return json(200, q('area') === 'bangkok' ? TARGETS_BANGKOK_FIXTURE : TARGETS_SUBDISTRICT_FIXTURE)
       if (u.pathname === '/api/dss/alerts') return json(200, ALERTS_FIXTURE)
-      if (u.pathname === '/api/dss/recommendations') return json(200, q('scope') === 'subdistrict' ? SUBDISTRICT_FIXTURE : CITY_FIXTURE)
+      if (u.pathname === '/api/dss/recommendations') return json(200, q('scope') === 'district' ? DISTRICT_RECS_FIXTURE : q('scope') === 'subdistrict' ? SUBDISTRICT_FIXTURE : CITY_FIXTURE)
       if (u.pathname === '/api/ops' || u.pathname === '/api/service-areas') return json(200, { type: 'FeatureCollection', features: [] })
       return json(404, { error: 'Not found' })
     }),
@@ -113,9 +114,22 @@ describe('report document', () => {
     expect(q('[data-report-section="sites"] tbody td:nth-child(2)')!.className).toBe('nowrap')
   })
 
-  it('a district: its own sub-districts only', async () => {
+  it('a district: its priority rank and label with its sub-districts\' labels, its own top 5, the path to the target, its alert status', async () => {
     renderReport({ scope: 'district', code: '1017', year: 2025, lang: 'en' })
     await ready()
+    expect([...document.querySelectorAll('[data-report-section]')].map((s) => s.getAttribute('data-report-section'))).toEqual(reportSections('district'))
+    const priority = q('[data-report-section="priority"]')!.textContent
+    expect(priority).toContain('Priority rank 25 of 3 districts (most people without access first)')
+    expect(priority).toContain('Label: OPS present, hard to reach')
+    expect(priority).toContain('Its sub-districts: 1 Few OPS · 1 OPS present, hard to reach · 1 access 40% or more')
+    const sites = q('[data-report-section="sites"]')!
+    expect(sites.textContent).toContain('Top 5 sites in this district (picked for the most people gained inside the district)')
+    expect(sites.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(sites.querySelector('tbody tr')!.textContent).toContain('+4,334 people')
+    expect(q('[data-report-section="target"]')!.textContent).toContain('Path to the access target')
+    expect(q('[data-report-no-alert]')!.textContent).toBe('The district did not reach the district threshold (1,000 people) in 2025.')
+    // Its sub-districts' alerts keep the sub-district threshold (500).
+    expect(q('[data-report-section="alerts"]')!.textContent).toContain('Sub-districts of this district where people without access rose by 500 or more')
     expect(q('[data-report-section="subdistricts"] h2')!.textContent).toBe('Sub-districts of Huai Khwang')
     expect([...q('[data-report-section="subdistricts"] tbody')!.children].map((r) => r.firstElementChild!.textContent)).toEqual(['Sam Sen Nok'])
     expect(q('[data-report-section="subdistricts"] tbody td')!.className).toBe('nowrap')

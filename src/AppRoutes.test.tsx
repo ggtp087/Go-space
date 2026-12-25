@@ -12,6 +12,7 @@ import { GAP_FIXTURE } from './data/dssGapFixture.test-data'
 import { CITY_FIXTURE, SUBDISTRICT_FIXTURE } from './data/dssRecommendFixture.test-data'
 import { TARGETS_BANGKOK_FIXTURE, TARGETS_SUBDISTRICT_FIXTURE } from './data/dssTargetsFixture.test-data'
 import { ALERTS_FIXTURE, CHANGE_FIXTURE } from './data/dssChangeFixture.test-data'
+import { DISTRICT_ALERTS_FIXTURE, DISTRICT_CHANGE_FIXTURE, DISTRICT_GAP_FIXTURE, DISTRICT_PRIORITY_FIXTURE, DISTRICT_RECS_FIXTURE, TARGETS_BANGKOK_DISTRICTS_FIXTURE, TARGETS_DISTRICT_FIXTURE } from './data/dssDistrictFixture.test-data'
 
 const USER: ApiUser = {
   user_id: 1,
@@ -41,6 +42,14 @@ function stubApi(signedIn: boolean, expireOn?: string) {
       if (!signedIn || (expireOn && url.startsWith(expireOn))) return json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/years')) return json(200, YEARS)
       if (url.startsWith('/api/results')) return json(200, { year: 2025, level: 'bangkok', rows: [] })
+      // District level (v0.25)
+      if (url.startsWith('/api/dss/priority') && url.includes('level=district')) return json(200, DISTRICT_PRIORITY_FIXTURE)
+      if (url.startsWith('/api/dss/gap-grid') && /[?&]district=/.test(url)) return json(200, DISTRICT_GAP_FIXTURE)
+      if (url.startsWith('/api/dss/recommendations') && url.includes('scope=district')) return json(200, DISTRICT_RECS_FIXTURE)
+      if (url.startsWith('/api/dss/change') && /[?&]district=/.test(url)) return json(200, DISTRICT_CHANGE_FIXTURE)
+      if (url.startsWith('/api/dss/alerts') && url.includes('level=district')) return json(200, DISTRICT_ALERTS_FIXTURE)
+      if (url.startsWith('/api/dss/targets') && /[?&]area=\d{4}(&|$)/.test(url)) return json(200, TARGETS_DISTRICT_FIXTURE)
+      if (url.startsWith('/api/dss/targets') && url.includes('area=bangkok')) return json(200, TARGETS_BANGKOK_DISTRICTS_FIXTURE)
       if (url.startsWith('/api/dss/gap-grid')) return signedIn ? json(200, GAP_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/alerts')) return signedIn ? json(200, ALERTS_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
       if (url.startsWith('/api/dss/change')) return signedIn ? json(200, CHANGE_FIXTURE) : json(401, { error: 'Not signed in', code: 'UNAUTHENTICATED' })
@@ -169,6 +178,59 @@ describe('/dss when signed in', () => {
     expect(((await screen.findByLabelText('Access target (%)')) as HTMLInputElement).value).toBe('50')
     const calls = (fetch as unknown as { mock: { calls: [string][] } }).mock.calls.map(([url]) => url).filter((url) => url.startsWith('/api/dss/targets'))
     expect(calls.every((url) => url.includes('target=50'))).toBe(true)
+  })
+})
+
+describe('/dss at district level', () => {
+  it('switches the Priority tab to the 50 districts from the URL (?level=district), EN + TH', async () => {
+    stubApi(true)
+    renderAt('/dss?level=district')
+    expect(await screen.findByRole('heading', { level: 3, name: 'Districts by people without access' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'District' }).getAttribute('aria-pressed')).toBe('true')
+    cleanup()
+    renderAt('/dss?level=district', 'th')
+    expect(await screen.findByRole('heading', { level: 3, name: 'เขตเรียงตามจำนวนประชากรที่เข้าไม่ถึง' })).toBeTruthy()
+  })
+
+  it('shows the district lists on the targets and alerts tabs; the top 20 sites tab has no level switch', async () => {
+    stubApi(true)
+    renderAt('/dss?tab=targets&level=district')
+    expect(await screen.findByRole('heading', { level: 3, name: 'Districts by people still needed to reach the target' })).toBeTruthy()
+    cleanup()
+    renderAt('/dss?tab=alerts&level=district')
+    expect(await screen.findByRole('heading', { level: 3, name: 'Districts where people without access rose by 1,000 or more' })).toBeTruthy()
+    cleanup()
+    renderAt('/dss?tab=sites&level=district')
+    await screen.findByText('Analysis year 2025 (sites are computed for 2025 only)')
+    expect(document.querySelector('[data-level-switch]')).toBeNull()
+  })
+
+  it('opens the district page with its label, change, sites, targets and sub-districts (EN + TH)', async () => {
+    stubApi(true)
+    renderAt('/dss/district/1046')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Khlong Sam Wa' })).toBeTruthy()
+    expect(document.querySelector('[data-district-label] [data-label]')!.getAttribute('data-label')).toBe('few_ops')
+    expect(document.querySelector('[data-subdistrict-labels]')!.getAttribute('data-subdistrict-labels')).toBe('4-1-0')
+    expect(await screen.findByRole('heading', { level: 3, name: 'What changed since last year' })).toBeTruthy()
+    const sites = await vi.waitFor(() => {
+      const table = document.querySelector('[data-rec-table="district"]')
+      if (!table) throw new Error('no sites yet')
+      return table
+    })
+    expect(sites.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(sites.textContent).toContain('+4,334 people')
+    expect(await screen.findByText(/2 sites reach 28\.5%; more sites are needed\./)).toBeTruthy()
+    // Its sub-districts, each linking to its page (Bang Chan is in Khlong Sam Wa).
+    expect(document.querySelector('[data-district-subdistricts] a')!.getAttribute('href')).toBe('/dss/subdistrict/104601')
+    cleanup()
+    renderAt('/dss/district/1046', 'th')
+    expect(await screen.findByRole('heading', { level: 3, name: 'แขวงในเขตคลองสามวา' })).toBeTruthy()
+  })
+
+  it("links a sub-district's page to its district's page", async () => {
+    stubApi(true)
+    renderAt('/dss/subdistrict/104601')
+    expect((await screen.findByText('Open Khlong Sam Wa district')).getAttribute('href')).toBe('/dss/district/1046')
   })
 })
 

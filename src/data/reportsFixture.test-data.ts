@@ -50,7 +50,7 @@ export function reportAggregates(code: string, year: number, level: ReportAggreg
   return {
     year,
     previous_year: year - 1,
-    threshold_people: 500,
+    threshold_people: level === 'district' ? 1000 : 500,
     unknown_opening_year_note: false,
     area: { level, code, name_en: code, name_th: code },
     total_population: 35_747,
@@ -68,6 +68,5 @@ export function reportAggregates(code: string, year: number, level: ReportAggreg
       critical_population: 16_649,
     },
     change: level === 'subdistrict' ? { ...GROWTH_NO_OPS, rise: 1_757 } : { ...BANG_CHAN_2022, alert: false },
-    subdistrict_first_sites: [],
   }
 }

@@ -66,7 +66,7 @@ export function useRecommendations(subdistrictCode?: string, enabled = true): Re
   return { ...state, retry: () => recommendCache.ensure(key) }
 }
 
-export function siteSubdistrictName(site: RecommendedSite, language: Language): string {
+export function siteSubdistrictName(site: { subdistrict: { name_en: string; name_th: string } }, language: Language): string {
   return language === 'th' ? site.subdistrict.name_th : site.subdistrict.name_en
 }
 

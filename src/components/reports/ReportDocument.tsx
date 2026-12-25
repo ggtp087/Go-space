@@ -8,6 +8,8 @@ import { formatGeneratedDate, reportAreaName, reportPageCss } from './reportText
 import { getOpsTypeColor, mapStyle } from '../../config/mapStyle'
 import { opsTypeValues } from '../../config/opsTypes'
 import { useDssPriority, type DssPriorityRow } from '../../data/dss'
+import { useDistrictPriority, useDistrictRecommendations, type DistrictRecommendationsResponse } from '../../data/dssDistrict'
+import { subdistrictLabelCountsText } from './reportText'
 import { changeSubdistrictName, displaySplit, useDssAlerts, type AccessChange } from '../../data/dssChange'
 import { RECOMMEND_YEAR, siteSubdistrictName, siteDistrictName, useRecommendations, type RecommendedSite } from '../../data/dssRecommend'
 import { DEFAULT_TARGET_PCT, useDssTargets, type TargetsResponse } from '../../data/dssTargets'
@@ -225,7 +227,7 @@ function TargetSection({ data, scope }: { data: TargetsResponse; scope: ReportPa
           <li key={line}>{line}</li>
         ))}
       </ul>
-      {scope === 'subdistrict' && path.available && (
+      {scope !== 'bangkok' && path.available && (
         <div className="report-box keep">
           <p className="report-box-title">{t.dss.tgPathTitle}</p>
           <p>{targetPathSummary(path, data.target_pct, t)}</p>
@@ -268,9 +270,9 @@ function SiteTable({ sites, showArea }: { sites: RecommendedSite[]; showArea: bo
   )
 }
 
-function SitesSection({ params, sites, agg }: { params: ReportParams; sites: RecommendedSite[] | null; agg: ReportAggregates }) {
+function SitesSection({ params, sites, districtSites }: { params: ReportParams; sites: RecommendedSite[] | null; districtSites: DistrictRecommendationsResponse | null }) {
   const { t, language } = useLanguage()
-  if (!hasRecommendations(params.year) || !sites)
+  if (!hasRecommendations(params.year) || (!sites && !districtSites))
     return (
       <p className="report-note" data-sites-only-year>
         {t.reports.sitesOnlyYear.replace('{year}', formatYear(RECOMMEND_YEAR, language)).replace('{reportYear}', formatYear(params.year, language))}
@@ -281,6 +283,31 @@ function SitesSection({ params, sites, agg }: { params: ReportParams; sites: Rec
       {t.dss.recNote} · {t.dss.recCumulative}
     </p>
   )
+  if (params.scope === 'district' && districtSites) {
+    const pct = (v: number) => formatPct(v, PCT_DECIMALS.access_pct)
+    return districtSites.sites.length === 0 ? (
+      <p className="report-note">{t.dss.recNoCritical}</p>
+    ) : (
+      <>
+        <p className="report-subhead">{t.reports.sitesDistrictTop}</p>
+        <Table
+          head={[t.dss.recColRank, t.reports.formSubdistrict, t.dss.recColPeopleDistrict, t.dss.recColPeopleAll, t.dss.recColDistrictAccess]}
+          numeric={[0, 2, 3, 4]}
+          nowrap={[1]}
+          className="keep"
+          rows={districtSites.sites.map((s) => [
+            String(s.rank),
+            language === 'th' ? s.subdistrict.name_th : s.subdistrict.name_en,
+            t.dss.recPeopleGained.replace('{count}', formatCount(Math.round(s.people_gained_district))),
+            formatCount(Math.round(s.people_gained)),
+            `${pct(s.district_access_before)} → ${pct(s.district_access_after)}`,
+          ])}
+        />
+        {notes}
+      </>
+    )
+  }
+  if (!sites) return null
   if (params.scope === 'subdistrict')
     return sites.length === 0 ? (
       <p className="report-note">{t.dss.recNoCritical}</p>
@@ -290,33 +317,9 @@ function SitesSection({ params, sites, agg }: { params: ReportParams; sites: Rec
         {notes}
       </>
     )
-  if (params.scope === 'bangkok')
-    return (
-      <>
-        <SiteTable sites={sites} showArea />
-        {notes}
-      </>
-    )
-  const inDistrict = sites.filter((s) => s.subdistrict.district_code === params.code)
   return (
     <>
-      <p className="report-subhead">{t.reports.sitesInDistrict}</p>
-      {inDistrict.length ? <SiteTable sites={inDistrict} showArea /> : <p className="report-note">{t.reports.sitesNoneInDistrict}</p>}
-      {agg.subdistrict_first_sites.length > 0 && (
-        <>
-          <p className="report-subhead">{t.reports.sitesFirstPerSubdistrict}</p>
-          <Table
-            head={[t.reports.formSubdistrict, t.dss.recColPeople, t.dss.recColAccess]}
-            numeric={[1, 2]}
-            nowrap={[0]}
-            rows={agg.subdistrict_first_sites.map((s) => [
-              language === 'th' ? s.subdistrict_name_th : s.subdistrict_name_en,
-              t.dss.recPeopleGained.replace('{count}', formatCount(Math.round(s.people_gained))),
-              `${formatPct(s.subdistrict_access_before, PCT_DECIMALS.access_pct)} → ${formatPct(s.subdistrict_access_after, PCT_DECIMALS.access_pct)}`,
-            ])}
-          />
-        </>
-      )}
+      <SiteTable sites={sites} showArea />
       {notes}
     </>
   )
@@ -331,6 +334,11 @@ function ChangeSection({ agg }: { agg: ReportAggregates }) {
   return (
     <>
       <p className="report-note">{t.dss.chSubtitle.replace('{prev}', formatYear(agg.previous_year ?? agg.year - 1, language)).replace('{year}', yearText)}</p>
+      {agg.area.level === 'district' && !c.alert && (
+        <p className="report-note" data-report-no-alert>
+          {t.reports.alertDistrictNone.replace('{threshold}', formatCount(agg.threshold_people)).replace('{year}', yearText)}
+        </p>
+      )}
       {c.alert && (
         <p className="report-alert" data-report-alert>
           <strong>{t.dss.chAlertLabel}:</strong> {causeSentence(c, t)}
@@ -355,13 +363,14 @@ function ChangeSection({ agg }: { agg: ReportAggregates }) {
   )
 }
 
-function AlertsSection({ alerts, agg, scope }: { alerts: AccessChange[]; agg: ReportAggregates; scope: ReportParams['scope'] }) {
+/** The year's sub-district alerts (threshold from the alerts list itself: 500 people), for a district or Bangkok. */
+function AlertsSection({ alerts, agg, scope, threshold }: { alerts: AccessChange[]; agg: ReportAggregates; scope: ReportParams['scope']; threshold: number }) {
   const { t, language } = useLanguage()
   const yearText = formatYear(agg.year, language)
   if (agg.previous_year === null) return <p className="report-note">{t.dss.alNoPrevious.replace('{year}', yearText)}</p>
   return (
     <>
-      {scope === 'district' && <p className="report-note">{t.reports.alertsInDistrict.replace('{threshold}', formatCount(agg.threshold_people))}</p>}
+      {scope === 'district' && <p className="report-note">{t.reports.alertsInDistrict.replace('{threshold}', formatCount(threshold))}</p>}
       {alerts.length === 0 ? (
         <p className="report-note">{t.reports.alertsNone.replace('{year}', yearText)}</p>
       ) : (
@@ -459,13 +468,24 @@ export function ReportDocument({ params, generatedAt }: { params: ReportParams; 
   const priority = useDssPriority(year)
   const targets = useDssTargets(year, code, DEFAULT_TARGET_PCT)
   const alerts = useDssAlerts(year)
-  const recs = useRecommendations(scope === 'subdistrict' ? code : undefined, sites2025)
+  const recs = useRecommendations(scope === 'subdistrict' ? code : undefined, sites2025 && scope !== 'district')
+  // A district report: the district's own priority rank and its top 5 (district level).
+  const districtPriority = useDistrictPriority(year, scope === 'district')
+  const districtRecs = useDistrictRecommendations(code, scope === 'district' && sites2025)
   const mapData = useReportMapData(year, bbox)
   const [mapReadyKey, setMapReadyKey] = useState<string | null>(null)
   const readyKey = `${scope}:${code}:${year}`
   const onMapReady = useCallback(() => setMapReadyKey(readyKey), [readyKey])
 
-  const needed = [agg, priority, targets, alerts, ...(sites2025 ? [recs] : []), ...(bbox ? [mapData] : [])]
+  const needed = [
+    agg,
+    priority,
+    targets,
+    alerts,
+    ...(sites2025 ? [scope === 'district' ? districtRecs : recs] : []),
+    ...(scope === 'district' ? [districtPriority] : []),
+    ...(bbox ? [mapData] : []),
+  ]
   const failed = needed.find((s) => s.status === 'error')
   const dataReady = needed.every((s) => s.status === 'ready')
   const error = !meta || !polygons ? `Unknown area ${code}` : failed && failed.status === 'error' ? failed.error.message : null
@@ -483,7 +503,9 @@ export function ReportDocument({ params, generatedAt }: { params: ReportParams; 
   const districtName = meta.parentName
   const areaName = reportAreaName(scope, meta.name, districtName, t)
   const priorityRows = priority.data.rows
-  const sites = sites2025 && recs.status === 'ready' ? recs.data.sites : null
+  const sites = sites2025 && scope !== 'district' && recs.status === 'ready' ? recs.data.sites : null
+  const districtSites = sites2025 && scope === 'district' && districtRecs.status === 'ready' ? districtRecs.data : null
+  const ownDistrict = scope === 'district' && districtPriority.status === 'ready' ? districtPriority.data.rows.find((r) => r.district_code === code) : undefined
   const alertRows = alerts.data.alerts.filter((x) => scope !== 'district' || x.district_code === code)
   const ids = scope === 'subdistrict' ? [code, meta.parentId!, BANGKOK_AREA_ID] : scope === 'district' ? [code, BANGKOK_AREA_ID] : [BANGKOK_AREA_ID]
   const own = scope === 'subdistrict' ? priorityRows.find((r) => r.subdistrict_code === code) : undefined
@@ -518,7 +540,13 @@ export function ReportDocument({ params, generatedAt }: { params: ReportParams; 
     ),
     comparison: () => (scope === 'bangkok' ? <DistrictExtremes year={year} /> : <Comparison ids={ids} year={year} />),
     priority: () =>
-      own ? (
+      ownDistrict && districtPriority.status === 'ready' ? (
+        <ul className="report-lines">
+          <li>{t.reports.priorityRankDistrict.replace('{rank}', String(ownDistrict.rank)).replace('{total}', String(districtPriority.data.rows.length))}</li>
+          <li>{t.reports.priorityLabel.replace('{label}', labelText(ownDistrict.label ?? 'none', t))}</li>
+          <li>{subdistrictLabelCountsText(ownDistrict.subdistrict_labels, t)}</li>
+        </ul>
+      ) : own ? (
         <ul className="report-lines">
           <li>{t.reports.priorityRank.replace('{rank}', String(own.rank)).replace('{total}', String(priorityRows.length))}</li>
           <li>{t.reports.priorityLabel.replace('{label}', labelText(own.label ?? 'none', t))}</li>
@@ -526,9 +554,9 @@ export function ReportDocument({ params, generatedAt }: { params: ReportParams; 
       ) : null,
     gap: () => <GapSection agg={a} />,
     target: () => <TargetSection data={targets.data} scope={scope} />,
-    sites: () => <SitesSection params={params} sites={sites} agg={a} />,
+    sites: () => <SitesSection params={params} sites={sites} districtSites={districtSites} />,
     change: () => <ChangeSection agg={a} />,
-    alerts: () => <AlertsSection alerts={alertRows} agg={a} scope={scope} />,
+    alerts: () => <AlertsSection alerts={alertRows} agg={a} scope={scope} threshold={alerts.data.threshold_people} />,
     subdistricts: () => <SubdistrictsTable rows={priorityRows.filter((r) => r.district_code === code)} targets={targets.data} alerts={alertRows} />,
     topPriority: () => <TopPriority rows={priorityRows} />,
     method: () => <MethodSection />,

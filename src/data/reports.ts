@@ -54,7 +54,7 @@ export type ReportSectionId =
 /** The report's sections, in order, for each scope. Sites appear for every year (with a "2025 only" note otherwise). */
 export function reportSections(scope: ReportScope): ReportSectionId[] {
   if (scope === 'subdistrict') return ['keyFigures', 'map', 'comparison', 'priority', 'gap', 'target', 'sites', 'change', 'method']
-  if (scope === 'district') return ['keyFigures', 'map', 'comparison', 'gap', 'target', 'change', 'subdistricts', 'alerts', 'sites', 'method']
+  if (scope === 'district') return ['keyFigures', 'map', 'comparison', 'priority', 'gap', 'target', 'change', 'subdistricts', 'alerts', 'sites', 'method']
   return ['keyFigures', 'map', 'comparison', 'gap', 'target', 'change', 'topPriority', 'sites', 'alerts', 'method']
 }
 
@@ -63,15 +63,6 @@ export function hasRecommendations(year: number): boolean {
 }
 
 export type ReportGapClass = { class: GapClass; max_m: number | null; cells: number; population: number; critical_cells: number; critical_population: number }
-
-export type ReportFirstSite = {
-  subdistrict_code: string
-  subdistrict_name_en: string
-  subdistrict_name_th: string
-  people_gained: number
-  subdistrict_access_before: number
-  subdistrict_access_after: number
-}
 
 export type ReportAggregates = {
   year: number
@@ -85,7 +76,6 @@ export type ReportAggregates = {
   gap: { classes: ReportGapClass[]; people_outside: number; critical_population: number }
   /** Same shape as /api/dss/change; for a district or Bangkok, the summed split (alert is always false there). */
   change: AccessChange | null
-  subdistrict_first_sites: ReportFirstSite[]
 }
 
 const aggregatesCache = createResourceCache((key) => {

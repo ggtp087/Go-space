@@ -55,6 +55,16 @@ export type TargetsResponse = {
   totals: TargetMeasures
   path: TargetPath
   subdistricts: TargetSubdistrictRow[]
+  /** Bangkok only: the 50 districts with the same measures (sums first), labelled with the median of the 50 districts. */
+  districts?: TargetDistrictRow[]
+  district_median_share_ops_pct?: number | null
+}
+
+export type TargetDistrictRow = TargetMeasures & {
+  district_code: string
+  district_name_en: string
+  district_name_th: string
+  label: DssLabel | null
 }
 
 /** Default 50%, adapted from Green Bangkok 2030 (BMA), whose target is public green space within 400 m covering at least 50% of Bangkok's area; here it applies to the share of people within a 400 m walk. */

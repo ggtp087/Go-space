@@ -36,3 +36,8 @@ export function reportPageCss(areaName: string, year: number, language: Language
   @bottom-right { content: ${cssString(`${t.reports.pageLabel} `)} counter(page) ${cssString(` ${t.reports.pageOf} `)} counter(pages); ${box} }
 }`
 }
+
+/** "Its sub-districts: 2 Few OPS · 1 OPS present, hard to reach · 3 access 40% or more" (EN/TH). */
+export function subdistrictLabelCountsText(counts: { few_ops: number; hard_to_reach: number; none: number }, t: Strings): string {
+  return t.reports.subdistrictLabelsLine.replace('{few}', String(counts.few_ops)).replace('{hard}', String(counts.hard_to_reach)).replace('{none}', String(counts.none))
+}

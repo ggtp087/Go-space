@@ -21,6 +21,8 @@ import { formatYear } from '../../i18n/formatYear'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { formatPct, PCT_DECIMALS } from '../../lib/format'
 import { formatTarget, targetPathSteps, targetPathSummary } from './dssText'
+import { DistrictTargetsTable } from './DistrictViews'
+import type { DssLevel } from '../../data/dssDistrict'
 
 
 /** The user's access target (0-100, kept in the URL). Applies when the typed value is valid. */
@@ -228,8 +230,8 @@ export function SubdistrictTargets({ year, code, name }: { year: number; code: s
 
 type SortKey = 'people_needed' | 'access_pct' | 'gap_pct_points' | 'access_800m_pct' | 'ops_sqm_per_person'
 
-/** /dss "Furthest from target": Bangkok's measures and a sortable list of sub-districts. */
-export function TargetsTab({ year }: { year: number }) {
+/** /dss "Furthest from target": Bangkok's measures and a sortable list of sub-districts, or of the 50 districts (level=district). */
+export function TargetsTab({ year, level = 'subdistrict' }: { year: number; level?: DssLevel }) {
   const { t, language } = useLanguage()
   const [target, setTarget] = useTargetParam()
   const state = useDssTargets(year, 'bangkok', target)
@@ -240,13 +242,13 @@ export function TargetsTab({ year }: { year: number }) {
         <TargetInput value={target} onChange={setTarget} />
       </div>
       {state.status === 'ready' ? (
-        <div data-targets-view="bangkok">
+        <div data-targets-view="bangkok" data-targets-level={level}>
           <h2 className="mb-3 text-[14.5px] font-bold text-ink">
             {t.dss.tgSubtitle.replace('{name}', language === 'th' ? state.data.area.name_th : state.data.area.name_en).replace('{year}', formatYear(year, language))}
           </h2>
           <TargetMeasureGrid data={state.data} measures={state.data.totals} />
           <TargetPath data={state.data} />
-          <TargetsTable data={state.data} target={target} />
+          {level === 'district' ? <DistrictTargetsTable data={state.data} target={target} /> : <TargetsTable data={state.data} target={target} />}
         </div>
       ) : (
         <LoadState status={state.status} retry={state.retry} />

@@ -72,7 +72,12 @@ export function DssSubdistrictPage() {
     <div className="flex-1 overflow-auto p-10">
       {back}
       <h1 className="text-2xl font-bold text-ink">{subdistrictName(row, language)}</h1>
-      <p className="mt-1.5 text-[13.5px] text-slate">{t.dss.detailSubtitle.replace('{district}', districtName(row, language)).replace('{year}', yearText)}</p>
+      <p className="mt-1.5 text-[13.5px] text-slate">
+        {t.dss.detailSubtitle.replace('{district}', districtName(row, language)).replace('{year}', yearText)} ·{' '}
+        <Link to={`/dss/district/${row.district_code}`} className="font-semibold text-green-700 hover:underline" data-district-link>
+          {t.dss.openDistrict.replace('{name}', districtName(row, language))}
+        </Link>
+      </p>
 
       <div className="mt-6 grid grid-cols-3 gap-4">
         {figures.map(([name, value]) => (

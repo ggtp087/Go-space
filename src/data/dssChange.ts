@@ -29,24 +29,33 @@ export type AccessChange = {
   /** Whole people now minus whole people before. */
   rise: number
   alert: boolean
+  /** 'district': a district's summed change (its code and name are in the sub-district fields too). */
+  level?: 'subdistrict' | 'district'
 }
 
-type ChangeMeta = { year: number; previous_year: number | null; threshold_people: number; unknown_opening_year_note: boolean }
+type ChangeMeta = { year: number; level?: 'subdistrict' | 'district'; previous_year: number | null; threshold_people: number; unknown_opening_year_note: boolean }
 
 export type AlertsResponse = ChangeMeta & { alerts: AccessChange[] }
 export type ChangeResponse = ChangeMeta & { change: AccessChange | null }
 
-const alertsCache = createResourceCache((year) => apiGet<AlertsResponse>('dss/alerts', { year }))
+const alertsCache = createResourceCache((key) => {
+  const [year, level] = key.split(':')
+  return apiGet<AlertsResponse>('dss/alerts', level === 'district' ? { year, level } : { year })
+})
 const changeCache = createResourceCache((key) => {
-  const [year, subdistrict] = key.split(':')
-  return apiGet<ChangeResponse>('dss/change', { year, subdistrict })
+  const [year, code] = key.split(':')
+  // A 4-digit code is a district, a 6-digit code a sub-district.
+  return apiGet<ChangeResponse>('dss/change', code.length === 4 ? { year, district: code } : { year, subdistrict: code })
 })
 
-export function useDssAlerts(year: number): ResourceState<AlertsResponse> & { retry: () => void } {
-  const state = useResource(alertsCache, String(year))
-  return { ...state, retry: () => alertsCache.ensure(String(year)) }
+/** The year's alerts: sub-districts (rise >= 500) or districts (rise >= 1,000). */
+export function useDssAlerts(year: number, level: 'subdistrict' | 'district' = 'subdistrict'): ResourceState<AlertsResponse> & { retry: () => void } {
+  const key = `${year}:${level}`
+  const state = useResource(alertsCache, key)
+  return { ...state, retry: () => alertsCache.ensure(key) }
 }
 
+/** One sub-district's (6-digit code) or district's (4-digit code) change from the previous year. */
 export function useDssChange(year: number, code: string): ResourceState<ChangeResponse> & { retry: () => void } {
   const key = `${year}:${code}`
   const state = useResource(changeCache, code ? key : null)

@@ -26,10 +26,10 @@ function LoadState({ status, retry, loading, error }: { status: string; retry: (
   )
 }
 
-/** /dss "Unserved people rising": the year's alerts, largest rise first. */
-export function AlertsTab({ year }: { year: number }) {
+/** /dss "Unserved people rising": the year's alerts, largest rise first (sub-districts >= 500, or districts >= 1,000). */
+export function AlertsTab({ year, level = 'subdistrict' }: { year: number; level?: 'subdistrict' | 'district' }) {
   const { t } = useLanguage()
-  const state = useDssAlerts(year)
+  const state = useDssAlerts(year, level)
   useSessionEndedOn401(state.status === 'error' ? state.error : null)
   if (state.status !== 'ready')
     return (
@@ -43,6 +43,7 @@ export function AlertsTab({ year }: { year: number }) {
 export function AlertsView({ data }: { data: AlertsResponse }) {
   const { t, language } = useLanguage()
   const navigate = useNavigate()
+  const district = data.level === 'district'
   const yearText = formatYear(data.year, language)
   const prevText = data.previous_year === null ? '' : formatYear(data.previous_year, language)
   const threshold = formatCount(data.threshold_people)
@@ -50,13 +51,13 @@ export function AlertsView({ data }: { data: AlertsResponse }) {
   return (
     <Card
       className="mt-6"
-      title={t.dss.alTitle.replace('{threshold}', threshold)}
+      title={(district ? t.dss.alTitleDistrict : t.dss.alTitle).replace('{threshold}', threshold)}
       subtitle={data.previous_year === null ? undefined : t.dss.alSubtitle.replace('{prev}', prevText).replace('{year}', yearText)}
       info={
         <DssInfo
           name={t.dss.alInfoName}
           answers={t.dss.alInfoAnswers.replace('{threshold}', threshold).replace('{prev}', prevText || '—').replace('{year}', yearText)}
-          decides={t.dss.alInfoDecides}
+          decides={district ? t.dss.alInfoDistrictDecides : t.dss.alInfoDecides}
         />
       }
     >
@@ -66,7 +67,7 @@ export function AlertsView({ data }: { data: AlertsResponse }) {
         </p>
       ) : data.alerts.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line-2 p-4 text-[13px] text-slate" data-alerts-empty="none">
-          {t.dss.alEmpty.replace('{threshold}', threshold).replace('{year}', yearText)}
+          {(district ? t.dss.alEmptyDistrict : t.dss.alEmpty).replace('{threshold}', threshold).replace('{year}', yearText)}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -74,7 +75,7 @@ export function AlertsView({ data }: { data: AlertsResponse }) {
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-[.4px] text-mist">
                 <th scope="col" className={`${th} text-right`}>{t.dss.colRank}</th>
-                <th scope="col" className={`${th} text-left`}>{t.dss.colSubdistrict}</th>
+                <th scope="col" className={`${th} text-left`}>{district ? t.dss.colDistrict : t.dss.colSubdistrict}</th>
                 <th scope="col" className={`${th} text-right`}>{t.dss.alColRise}</th>
                 <th scope="col" className={`${th} text-right`}>{t.dss.alColPeople}</th>
                 <th scope="col" className={`${th} text-right`}>{t.dss.colAccess}</th>
@@ -83,7 +84,7 @@ export function AlertsView({ data }: { data: AlertsResponse }) {
             </thead>
             <tbody>
               {data.alerts.map((row, i) => {
-                const href = `/dss/subdistrict/${row.subdistrict_code}`
+                const href = district ? `/dss/district/${row.district_code}` : `/dss/subdistrict/${row.subdistrict_code}`
                 const name = changeSubdistrictName(row, language)
                 return (
                   <tr key={row.subdistrict_code} data-code={row.subdistrict_code} onClick={() => navigate(href)} className="cursor-pointer border-b border-line/60 align-top hover:bg-green-50/60">
@@ -91,8 +92,8 @@ export function AlertsView({ data }: { data: AlertsResponse }) {
                     <td className="px-2.5 py-2 whitespace-nowrap">
                       <Link to={href} aria-label={t.dss.openRow.replace('{name}', name)} className="font-semibold text-ink hover:text-green-700" onClick={(event) => event.stopPropagation()}>
                         {name}
-                      </Link>{' '}
-                      <span className="text-slate">({changeDistrictName(row, language)})</span>
+                      </Link>
+                      {!district && <span className="text-slate"> ({changeDistrictName(row, language)})</span>}
                     </td>
                     <td className="px-2.5 py-2 text-right font-semibold text-red-700 tabular-nums">{formatSignedPeople(row.rise)}</td>
                     <td className="px-2.5 py-2 text-right whitespace-nowrap tabular-nums">

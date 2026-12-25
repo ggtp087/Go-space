@@ -33,7 +33,7 @@ describe('print route parameters', () => {
 describe('sections per scope', () => {
   it('sub-district, district and Bangkok', () => {
     expect(reportSections('subdistrict')).toEqual(['keyFigures', 'map', 'comparison', 'priority', 'gap', 'target', 'sites', 'change', 'method'])
-    expect(reportSections('district')).toEqual(['keyFigures', 'map', 'comparison', 'gap', 'target', 'change', 'subdistricts', 'alerts', 'sites', 'method'])
+    expect(reportSections('district')).toEqual(['keyFigures', 'map', 'comparison', 'priority', 'gap', 'target', 'change', 'subdistricts', 'alerts', 'sites', 'method'])
     expect(reportSections('bangkok')).toEqual(['keyFigures', 'map', 'comparison', 'gap', 'target', 'change', 'topPriority', 'sites', 'alerts', 'method'])
   })
 })

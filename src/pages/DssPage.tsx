@@ -9,6 +9,8 @@ import { DssInfo, LabelChip } from '../components/dss/DssParts'
 import { CityRecommendations } from '../components/dss/RecommendSections'
 import { TargetsTab } from '../components/dss/Targets'
 import { AlertsTab } from '../components/dss/Change'
+import { DistrictPriorityTab, LevelSwitch } from '../components/dss/DistrictViews'
+import { useDssLevel } from '../data/dssDistrict'
 import { RECOMMEND_YEAR } from '../data/dssRecommend'
 import { adviceText, labelText } from '../components/dss/dssText'
 import { DSS_LABEL_KEYS, districtName, subdistrictName, useDssPriority, type DssLabelKey, type DssPriorityResponse } from '../data/dss'
@@ -28,12 +30,15 @@ const TABS: readonly Tab[] = ['priority', 'sites', 'targets', 'alerts']
  * Function 3 ("Top 20 sites"): the citywide recommended sites (2025 only).
  * Function 4 ("Furthest from target"): gap to the access target and other
  * targets. Function 5 ("Unserved people rising"): sub-districts whose people
- * without access rose. The tab and the access target are kept in the URL (?tab=&target=).
+ * without access rose. Priority, Furthest from target and Unserved people
+ * rising also work for the 50 districts (?level=district). The tab, level and
+ * access target are kept in the URL (?tab=&level=&target=).
  */
 export function DssPage() {
   const { t, language } = useLanguage()
   const { year, setYear, years } = useYear()
   const [params, setParams] = useSearchParams()
+  const [level, setLevel] = useDssLevel()
   const tab: Tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'priority'
   const setTab = (next: Tab) =>
     setParams(
@@ -70,14 +75,18 @@ export function DssPage() {
             {t.dss.recOnlyYear.replaceAll('{year}', formatYear(RECOMMEND_YEAR, language))}
           </p>
         ) : (
-          <YearSelect years={years} value={year} onChange={setYear} formatOption={(y) => `${t.dss.yearPrefix} ${formatYear(y, language)}`} />
+          <div className="flex flex-wrap items-center gap-4">
+            {/* The top 20 sites stay citywide: no level there. */}
+            <LevelSwitch value={level} onChange={setLevel} />
+            <YearSelect years={years} value={year} onChange={setYear} formatOption={(y) => `${t.dss.yearPrefix} ${formatYear(y, language)}`} />
+          </div>
         )}
       </div>
 
-      {tab === 'priority' && <PriorityTab year={year} />}
+      {tab === 'priority' && (level === 'district' ? <DistrictPriorityTab year={year} /> : <PriorityTab year={year} />)}
       {tab === 'sites' && <CityRecommendations />}
-      {tab === 'targets' && <TargetsTab year={year} />}
-      {tab === 'alerts' && <AlertsTab year={year} />}
+      {tab === 'targets' && <TargetsTab year={year} level={level} />}
+      {tab === 'alerts' && <AlertsTab year={year} level={level} />}
     </div>
   )
 }

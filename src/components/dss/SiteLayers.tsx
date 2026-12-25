@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { divIcon } from 'leaflet'
 import { GeoJSON, Marker, Pane, Tooltip } from 'react-leaflet'
 import { getRecServiceAreaCasingStyle, getRecServiceAreaStyle, REC_SITE_COLOR } from '../../config/gapStyle'
-import { siteSubdistrictName, type RecommendationsResponse } from '../../data/dssRecommend'
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
+import { siteSubdistrictName } from '../../data/dssRecommend'
 import { formatCount } from '../../data/opsCounts'
 import { useLanguage } from '../../i18n/LanguageContext'
 
@@ -15,11 +16,20 @@ function numberIcon(rank: number) {
   })
 }
 
+/** What SiteLayers draws: a list's numbered sites and their service areas (a citywide, sub-district or district list). */
+export type SiteLayerData = {
+  scope: string
+  subdistrict?: { code: string } | null
+  district?: { code: string } | null
+  sites: { rank: number; point: [number, number]; people_gained: number; subdistrict: { name_en: string; name_th: string } }[]
+  service_areas: FeatureCollection<Polygon | MultiPolygon, { rank: number }>
+}
+
 /** Inside a MapContainer: each recommended site's 400 m walk (filled) and its numbered point. */
-export function SiteLayers({ data }: { data: RecommendationsResponse }) {
+export function SiteLayers({ data }: { data: SiteLayerData }) {
   const { t, language } = useLanguage()
   const icons = useMemo(() => data.sites.map((site) => numberIcon(site.rank)), [data.sites])
-  const key = `${data.scope}-${data.subdistrict?.code ?? 'bkk'}`
+  const key = `${data.scope}-${data.subdistrict?.code ?? data.district?.code ?? 'bkk'}`
   return (
     <>
       <Pane name="rec-service-areas" style={{ zIndex: 450, pointerEvents: 'none' }}>
