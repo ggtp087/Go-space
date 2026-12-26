@@ -4,6 +4,7 @@ import { LanguageToggle } from '../LanguageToggle'
 import { useLanguage } from '../../i18n/LanguageContext'
 import { districtBoundaries, subDistrictBoundaries } from '../../data/boundaries'
 import { fillYearRange } from '../../data/years'
+import { getAvailableYears } from '../../data/api/store'
 
 /**
  * Shell for the signed-out flows (login, register, forgot / reset password): a fixed
@@ -26,6 +27,9 @@ export function AuthLayout() {
   const coverageBadge = t.brand.badgeCoverageTemplate
     .replace('{districts}', String(districtBoundaries.features.length))
     .replace('{subdistricts}', String(subDistrictBoundaries.features.length))
+  // The years come from /api/years, which needs a session: signed out they are
+  // usually not loaded yet, and the chip is left out rather than read "NaN–NaN".
+  const yearsBadge = getAvailableYears().length > 0 ? fillYearRange(t.brand.badgeYears, language) : null
 
   return (
     <div className="flex min-h-screen">
@@ -44,9 +48,11 @@ export function AuthLayout() {
             <span className="rounded-full border border-white/14 bg-white/8 px-3.5 py-1.5 text-[11.5px] font-semibold text-green-100">
               {coverageBadge}
             </span>
-            <span className="rounded-full border border-white/14 bg-white/8 px-3.5 py-1.5 text-[11.5px] font-semibold text-green-100">
-              {fillYearRange(t.brand.badgeYears, language)}
-            </span>
+            {yearsBadge && (
+              <span data-years-badge className="rounded-full border border-white/14 bg-white/8 px-3.5 py-1.5 text-[11.5px] font-semibold text-green-100">
+                {yearsBadge}
+              </span>
+            )}
           </div>
           <p className="mt-3 text-[11px] text-[#9DBBA9]">{t.common.dataSourceTag}</p>
         </div>

@@ -82,6 +82,9 @@ describe('register: Position list', () => {
     renderAt('/register', 'en')
     const select = await screen.findByRole('combobox', { name: 'Position' })
     await waitFor(() => expect(optionTexts(select)).toEqual(['Urban Planner', 'Urban Planning Analyst', 'Spatial Data Analyst', 'Other']))
+    // Signed out the years are not loaded: no "NaN–NaN" year chip on the brand panel.
+    expect(document.body.textContent).not.toContain('NaN')
+    expect(document.querySelector('[data-years-badge]')).toBeNull()
   })
 
   it('offers exactly the four positions, in order, Other last (TH)', async () => {
