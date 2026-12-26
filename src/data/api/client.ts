@@ -164,4 +164,5 @@ export type ApiUser = {
 }
 
 export type ApiDepartment = { department_id: number; name_th: string; name_en: string }
-export type ApiPosition = { position_id: number; name_th: string; name_en: string }
+/** active false: hidden from the lists, kept so an account that saved it still shows its name. */
+export type ApiPosition = { position_id: number; name_th: string; name_en: string; active: boolean }

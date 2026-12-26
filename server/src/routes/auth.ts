@@ -31,9 +31,19 @@ export function createAuthRouter(): Router {
   // as long whether or not the account exists.
   const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-0!', BCRYPT_COST)
 
-  async function lookupExists(table: 'departments' | 'positions', id: number): Promise<boolean> {
-    const column = table === 'departments' ? 'department_id' : 'position_id'
-    const { rows } = await appPool.query(`select 1 from app.${table} where ${column} = $1`, [id])
+  async function departmentExists(id: number): Promise<boolean> {
+    const { rows } = await appPool.query('select 1 from app.departments where department_id = $1', [id])
+    return rows.length > 0
+  }
+
+  /** A position that can be chosen: an active one, or the one the account already has (hidden positions stay valid for it). */
+  async function positionAllowed(id: number, userId?: number): Promise<boolean> {
+    const { rows } = await appPool.query(
+      `select 1 from app.positions
+        where position_id = $1
+          and (is_active or exists (select 1 from app.user_profiles where user_id = $2 and position_id = $1))`,
+      [id, userId ?? null],
+    )
     return rows.length > 0
   }
 
@@ -58,8 +68,8 @@ export function createAuthRouter(): Router {
     }
     const departmentId = parseId(body.department_id)
     const positionId = parseId(body.position_id)
-    if (departmentId === null || !(await lookupExists('departments', departmentId))) fields.department_id = 'invalid'
-    if (positionId === null || !(await lookupExists('positions', positionId))) fields.position_id = 'invalid'
+    if (departmentId === null || !(await departmentExists(departmentId))) fields.department_id = 'invalid'
+    if (positionId === null || !(await positionAllowed(positionId))) fields.position_id = 'invalid'
     if (Object.keys(fields).length || !email || !names || departmentId === null || positionId === null) {
       throw new HttpError(400, 'Invalid registration', 'VALIDATION', fields)
     }
@@ -179,11 +189,11 @@ export function createAuthRouter(): Router {
       else throw error
     }
     const departmentId = parseId(body.department_id)
-    if (departmentId === null || !(await lookupExists('departments', departmentId))) fields.department_id = 'invalid'
+    if (departmentId === null || !(await departmentExists(departmentId))) fields.department_id = 'invalid'
     let positionId: number | null = null
     if (body.position_id !== undefined) {
       positionId = parseId(body.position_id)
-      if (positionId === null || !(await lookupExists('positions', positionId))) fields.position_id = 'invalid'
+      if (positionId === null || !(await positionAllowed(positionId, userId))) fields.position_id = 'invalid'
     }
     if (Object.keys(fields).length || !names || departmentId === null) throw new HttpError(400, 'Invalid profile', 'VALIDATION', fields)
     const client = await appPool.connect()

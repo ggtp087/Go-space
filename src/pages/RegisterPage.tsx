@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { Input } from '../components/ui/Input'
 import { Select } from '../components/ui/Select'
 import { ApiError, apiSend } from '../data/api/client'
-import { lookupName, lookupOptions, useDepartments, usePositions } from '../data/lookups'
+import { lookupName, lookupOptions, selectableRows, useDepartments, usePositions } from '../data/lookups'
 import { useLanguage } from '../i18n/LanguageContext'
 import { focusFirstInvalidName, trimNames, type NameField } from '../i18n/nameValidation'
 import type { PersonNames } from '../i18n/personName'
@@ -46,7 +46,8 @@ export function RegisterPage() {
   const submitButtonRef = useRef<HTMLButtonElement>(null)
 
   const departmentRows = departments.status === 'ready' ? departments.data : []
-  const positionRows = positions.status === 'ready' ? positions.data : []
+  // Only the positions a new account may choose (hidden ones are left out).
+  const positionRows = positions.status === 'ready' ? selectableRows(positions.data) : []
   const lookupsReady = departmentRows.length > 0 && positionRows.length > 0
   const lookupsFailed = departments.status === 'error' || positions.status === 'error'
   const departmentId = Number(department || departmentRows[0]?.id)

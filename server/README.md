@@ -62,13 +62,13 @@ but are never served. A year inside the range without results is a data error (5
 | `GET /api/roads?bbox=&zoom=` | zoom ≥ 15; walkable road network (`road_networks`) in the viewport, simplified by zoom, ≤ 25,000 rows (`truncated`) |
 | `GET /api/population-grid?year=&bbox=&zoom=` | zoom ≥ 15; `population_grids.adjusted_population` cells, ≤ 20,000 rows |
 | `GET /api/ops-polygons?year=&bbox=&zoom=` | zoom ≥ 15; OPS polygons open in the year, simplified by zoom, ≤ 3,000 rows |
-| `GET /api/departments`, `GET /api/positions` | lookup rows (`app` schema) for the register and account forms |
+| `GET /api/departments`, `GET /api/positions` | lookup rows (`app` schema) for the register and account forms; positions carry `active` (active first, in dropdown order; hidden ones are never offered but still display for an account that saved one) |
 
 ### Auth and account
 
 | Endpoint | Notes |
 |---|---|
-| `POST /api/auth/register` | names (TH + EN), email, password, `department_id`, `position_id`; 201, active immediately (no approval); 409 `EMAIL_TAKEN` (case-insensitive) |
+| `POST /api/auth/register` | names (TH + EN), email, password, `department_id`, `position_id` (an active position); 201, active immediately (no approval); 409 `EMAIL_TAKEN` (case-insensitive) |
 | `POST /api/auth/login` | sets the session cookie; any failure is the same 401 `INVALID_CREDENTIALS`; 429 `RATE_LIMITED` after 10 failures per IP per 15 min |
 | `POST /api/auth/logout` | clears the cookie |
 | `GET /api/auth/me` | the signed-in user, or 401 |
