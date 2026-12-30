@@ -11,16 +11,18 @@ INSERT INTO app.departments (name_th, name_en) VALUES
   ('กองควบคุมผังเมือง', 'City Plan Control Division')
 ON CONFLICT (name_en) DO NOTHING;
 
-INSERT INTO app.positions (name_th, name_en) VALUES
-  ('นักผังเมือง', 'Urban Planner'),
-  ('สถาปนิก', 'Architect'),
-  ('วิศวกรโยธา', 'Civil Engineer'),
-  ('นักวิเคราะห์นโยบายและแผน', 'Policy and Plan Analyst'),
-  ('นักวิชาการคอมพิวเตอร์', 'Computer Technical Officer'),
-  ('นักวิชาการแผนที่ภาพถ่าย', 'Photogrammetry Officer'),
-  ('นายช่างสำรวจ', 'Survey Technician'),
-  ('เจ้าพนักงานธุรการ', 'Administrative Officer'),
-  ('อื่น ๆ', 'Other')
+-- Positions: exactly the four in the report (4.6, Appendix D). Inserted
+-- only when missing: ON CONFLICT alone would still draw a sequence value per
+-- row on every run, so re-runs leave positions_position_id_seq unchanged.
+INSERT INTO app.positions (name_th, name_en)
+SELECT v.name_th, v.name_en
+  FROM (VALUES
+    ('นักผังเมือง', 'Urban Planner'),
+    ('นักวิเคราะห์ผังเมือง', 'Urban Planning Analyst'),
+    ('นักวิเคราะห์ข้อมูลพื้นที่', 'Spatial Data Analyst'),
+    ('อื่น ๆ', 'Other')
+  ) AS v(name_th, name_en)
+ WHERE NOT EXISTS (SELECT 1 FROM app.positions p WHERE p.name_en = v.name_en)
 ON CONFLICT (name_en) DO NOTHING;
 
 COMMIT;

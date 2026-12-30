@@ -40,15 +40,21 @@ metaRouter.get('/departments', async (_req, res) => {
 })
 
 /**
- * GET /api/positions — app.positions for the register / profile forms: the
- * active ones first, in dropdown order, then the hidden ones (active false).
- * Hidden positions are never offered, but an account that saved one still
- * shows its name.
+ * GET /api/positions — app.positions for the register / profile forms, in
+ * dropdown order. The order is fixed here by name (Other last), never by
+ * position_id: the ids are 1, 65, 66, 9.
  */
 metaRouter.get('/positions', async (_req, res) => {
-  const rows = await query<{ position_id: number; name_th: string; name_en: string; active: boolean }>(
+  const rows = await query<{ position_id: number; name_th: string; name_en: string }>(
     'positions',
-    'select position_id, name_th, name_en, is_active as active from app.positions order by is_active desc, sort_order nulls last, position_id',
+    `select position_id, name_th, name_en from app.positions
+      order by case name_en
+                 when 'Urban Planner' then 1
+                 when 'Urban Planning Analyst' then 2
+                 when 'Spatial Data Analyst' then 3
+                 when 'Other' then 5
+                 else 4
+               end, name_en`,
   )
   res.json(rows)
 })
