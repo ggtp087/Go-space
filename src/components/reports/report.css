@@ -226,13 +226,32 @@
   font-weight: 700;
 }
 .report-alert {
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #7f1d1d;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  color: #111827;
   border-radius: 6px;
   padding: 5px 8px;
   margin: 4px 0;
   break-inside: avoid;
+}
+
+/* "Worse" / "Better" next to a change in people without access: words, not
+   red or green, so a positive number never reads as a negative one. */
+.report-verdict {
+  display: inline-block;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  padding: 0 5px;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #4b5563;
+  background: #f3f4f6;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.report-nowrap {
+  white-space: nowrap;
 }
 
 .keep {

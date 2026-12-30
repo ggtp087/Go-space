@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AccessibilityRangeLegend } from '../dashboard/AccessibilityRangeLegend'
 import { causeSentence, formatPoints, formatSignedPeople } from '../dss/changeText'
+import { ChangeVerdict } from '../dss/DssParts'
 import { formatSqmPerPerson, formatTarget, gapClassLabel, labelText, targetPathSteps, targetPathSummary } from '../dss/dssText'
 import { ReportMap } from './ReportMap'
 import { reportAreaPolygons, reportBbox } from './reportGeometry'
@@ -341,25 +342,42 @@ function ChangeSection({ agg }: { agg: ReportAggregates }) {
       )}
       {c.alert && (
         <p className="report-alert" data-report-alert>
-          <strong>{t.dss.chAlertLabel}:</strong> {causeSentence(c, t)}
+          <strong>{t.dss.chAlertLabel}</strong> <ChangeVerdict change={c.rise} variant="report" />: {causeSentence(c, t)}
         </p>
       )}
       <p className="report-note">
         {t.dss.chAccessFromTo.replace('{from}', formatPct(c.access_prev, PCT_DECIMALS.access_pct)).replace('{to}', formatPct(c.access_now, PCT_DECIMALS.access_pct))} ·{' '}
-        {t.dss.chPeopleFromTo.replace('{from}', formatCount(Math.round(c.people_without_prev))).replace('{to}', formatCount(Math.round(c.people_without_now)))}
+        {t.dss.chPeopleFromTo.replace('{from}', formatCount(Math.round(c.people_without_prev))).replace('{to}', formatCount(Math.round(c.people_without_now)))}{' '}
+        <ChangeVerdict change={split.totalPeople} variant="report" />
       </p>
       <Table
         head={[t.dss.chColPart, t.dss.chColPoints, t.dss.chColPeople]}
         numeric={[1, 2]}
         className="report-change keep"
         rows={[
-          [t.dss.chRowOps, formatPoints(split.opsPoints), formatSignedPeople(split.opsPeople)],
-          [t.dss.chRowPopulation, formatPoints(split.populationPoints), formatSignedPeople(split.populationPeople)],
-          [<strong key="t">{t.dss.chRowTotal}</strong>, <strong key="p">{formatPoints(split.totalPoints)}</strong>, <strong key="n">{formatSignedPeople(split.totalPeople)}</strong>],
+          [t.dss.chRowOps, formatPoints(split.opsPoints), <PeopleChange key="n" change={split.opsPeople} />],
+          [t.dss.chRowPopulation, formatPoints(split.populationPoints), <PeopleChange key="n" change={split.populationPeople} />],
+          [<strong key="t">{t.dss.chRowTotal}</strong>, <strong key="p">{formatPoints(split.totalPoints)}</strong>, <PeopleChange key="n" change={split.totalPeople} strong />],
         ]}
       />
       {agg.unknown_opening_year_note && <p className="report-note">{t.dss.chNote2022.replaceAll('{year}', yearText)}</p>}
     </>
+  )
+}
+
+/** A signed change in people without access, in the text colour, with its Worse / Better badge. */
+function PeopleChange({ change, strong = false }: { change: number; strong?: boolean }) {
+  const number = formatSignedPeople(change)
+  return (
+    <span className="report-nowrap">
+      {strong ? <strong>{number}</strong> : number}
+      {change !== 0 && (
+        <>
+          {' '}
+          <ChangeVerdict change={change} variant="report" />
+        </>
+      )}
+    </span>
   )
 }
 
@@ -378,7 +396,7 @@ function AlertsSection({ alerts, agg, scope, threshold }: { alerts: AccessChange
           head={[t.dss.colSubdistrict, t.dss.alColRise, t.dss.alColCause]}
           numeric={[1]}
           nowrap={[0]}
-          rows={alerts.map((a) => [`${changeSubdistrictName(a, language)} (${language === 'th' ? a.district_name_th : a.district_name_en})`, formatSignedPeople(a.rise), causeSentence(a, t)])}
+          rows={alerts.map((a) => [`${changeSubdistrictName(a, language)} (${language === 'th' ? a.district_name_th : a.district_name_en})`, <PeopleChange key="n" change={a.rise} />, causeSentence(a, t)])}
           className="report-alerts"
         />
       )}
@@ -402,7 +420,13 @@ function SubdistrictsTable({ rows, targets, alerts }: { rows: DssPriorityRow[]; 
         String(r.rank),
         labelText(r.label ?? 'none', t),
         formatCount(Math.ceil(needed.get(r.subdistrict_code) ?? 0)),
-        rise.has(r.subdistrict_code) ? t.reports.alertYes.replace('{rise}', formatCount(rise.get(r.subdistrict_code)!)) : '—',
+        rise.has(r.subdistrict_code) ? (
+          <span key="a" className="report-nowrap">
+            {t.reports.alertYes.replace('{rise}', formatCount(rise.get(r.subdistrict_code)!))} <ChangeVerdict change={rise.get(r.subdistrict_code)!} variant="report" />
+          </span>
+        ) : (
+          '—'
+        ),
       ])}
     />
   )
@@ -432,6 +456,7 @@ function MethodSection() {
     <ul className="report-lines report-method">
       <li>{t.common.dataSourceTag}</li>
       <li>{t.reports.methodIndicator}</li>
+      <li data-definition="people-without-access">{t.dss.definitionPeopleWithout}</li>
       <li>{t.reports.methodThresholds}</li>
       <li>{t.reports.methodLimits}</li>
     </ul>

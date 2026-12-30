@@ -101,11 +101,11 @@ describe('district targets', () => {
 describe('district alerts', () => {
   it('uses the district title and threshold, and links to the district page', () => {
     renderWith(<AlertsView data={DISTRICT_ALERTS_FIXTURE} />)
-    expect(screen.getByRole('heading', { level: 3, name: 'Districts where people without access rose by 1,000 or more' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'Districts where people without access increased by 1,000 or more' })).toBeTruthy()
     const row = q('[data-alerts-table] tbody tr')!
     expect(row.textContent).toContain('Nong Chok')
     expect(row.textContent).not.toContain('(Nong Chok)')
-    expect(row.querySelector('[data-cause]')!.textContent).toContain('People without access rose by 2,441')
+    expect(row.querySelector('[data-cause]')!.textContent).toContain('People without access increased by 2,441')
     fireEvent.click(row)
     expect(where()).toBe('/dss/district/1003')
   })

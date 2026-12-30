@@ -165,11 +165,11 @@ describe('/dss when signed in', () => {
     expect(await screen.findByRole('heading', { name: 'Sub-districts by people still needed to reach the target' })).toBeTruthy()
   })
 
-  it('opens the "Unserved people rising" tab from the URL', async () => {
+  it('opens the "Increase in people without access" tab from the URL', async () => {
     stubApi(true)
     renderAt('/dss?tab=alerts')
-    expect(await screen.findByRole('button', { name: 'Unserved people rising', pressed: true })).toBeTruthy()
-    expect(await screen.findByRole('heading', { name: 'Sub-districts where people without access rose by 500 or more' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Increase in people without access', pressed: true })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Sub-districts where people without access increased by 500 or more' })).toBeTruthy()
   })
 
   it('uses the default of 50% (adapted from Green Bangkok 2030) when the URL has no target', async () => {
@@ -198,7 +198,7 @@ describe('/dss at district level', () => {
     expect(await screen.findByRole('heading', { level: 3, name: 'Districts by people still needed to reach the target' })).toBeTruthy()
     cleanup()
     renderAt('/dss?tab=alerts&level=district')
-    expect(await screen.findByRole('heading', { level: 3, name: 'Districts where people without access rose by 1,000 or more' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Districts where people without access increased by 1,000 or more' })).toBeTruthy()
     cleanup()
     renderAt('/dss?tab=sites&level=district')
     await screen.findByText('Analysis year 2025 (sites are computed for 2025 only)')
@@ -231,6 +231,27 @@ describe('/dss at district level', () => {
     stubApi(true)
     renderAt('/dss/subdistrict/104601')
     expect((await screen.findByText('Open Khlong Sam Wa district')).getAttribute('href')).toBe('/dss/district/1046')
+  })
+})
+
+describe('the definition of people without access (v1.0-rc4)', () => {
+  const EN_DEF = 'People without access = residents living farther than a 400 m walk from any open public space (total population minus population with access).'
+  const TH_DEF = 'คนที่เข้าไม่ถึง = ประชากรที่อยู่ไกลเกินระยะเดิน 400 เมตรจากพื้นที่เปิดโล่งสาธารณะ (ประชากรทั้งหมด ลบ ประชากรที่เข้าถึง)'
+  const definitions = () => [...document.querySelectorAll('[data-definition="people-without-access"]')].map((p) => p.textContent)
+
+  it.each([['/dss'], ['/dss?level=district'], ['/dss?tab=alerts'], ['/dss?tab=alerts&level=district'], ['/dss/subdistrict/104601'], ['/dss/district/1046']])(
+    'shows it once where the term first appears: %s',
+    async (path) => {
+      stubApi(true)
+      renderAt(path)
+      await vi.waitFor(() => expect(definitions()).toEqual([EN_DEF]))
+    },
+  )
+
+  it('in Thai', async () => {
+    stubApi(true)
+    renderAt('/dss/district/1046', 'th')
+    await vi.waitFor(() => expect(definitions()).toEqual([TH_DEF]))
   })
 })
 

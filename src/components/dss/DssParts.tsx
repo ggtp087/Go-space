@@ -33,3 +33,46 @@ export function DssInfo({ name, answers, decides }: { name: string; answers: str
     />
   )
 }
+
+/**
+ * "Worse" / "Better" for a change in people without access: more people
+ * without access is worse, fewer is better, no change has no verdict.
+ */
+function peopleChangeVerdict(change: number): 'worse' | 'better' | null {
+  return change > 0 ? 'worse' : change < 0 ? 'better' : null
+}
+
+/**
+ * The verdict as a small neutral text badge next to a change in people
+ * without access. The number itself stays in the neutral text colour: a red
+ * "+638" would read as a negative value, so the direction is said in words.
+ * variant "report": plain CSS for the PDF (report.css .report-verdict).
+ */
+export function ChangeVerdict({ change, variant = 'app' }: { change: number; variant?: 'app' | 'report' }) {
+  const { t } = useLanguage()
+  const verdict = peopleChangeVerdict(change)
+  if (!verdict) return null
+  const text = verdict === 'worse' ? t.dss.verdictWorse : t.dss.verdictBetter
+  return (
+    <span
+      data-verdict={verdict}
+      className={
+        variant === 'report'
+          ? 'report-verdict'
+          : 'ml-1.5 inline-flex whitespace-nowrap rounded-full border border-line bg-bg px-2 py-px align-[1px] text-[10.5px] font-semibold text-slate'
+      }
+    >
+      {text}
+    </span>
+  )
+}
+
+/** The one-line definition of "people without access", muted, where the term first appears on a DSS page. */
+export function PeopleWithoutAccessDefinition({ className = '' }: { className?: string }) {
+  const { t } = useLanguage()
+  return (
+    <p data-definition="people-without-access" className={`text-[11.5px] text-mist ${className}`}>
+      {t.dss.definitionPeopleWithout}
+    </p>
+  )
+}

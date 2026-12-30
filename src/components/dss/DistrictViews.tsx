@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { SegmentedControl } from '../ui/SegmentedControl'
-import { DssInfo, LabelChip } from './DssParts'
+import { DssInfo, LabelChip, PeopleWithoutAccessDefinition } from './DssParts'
 import { adviceText, formatSqmPerPerson } from './dssText'
 import { DSS_LABEL_KEYS, type DssLabelKey } from '../../data/dss'
 import { districtRowName, useDistrictPriority, type DistrictPriorityResponse, type DssLevel } from '../../data/dssDistrict'
@@ -99,6 +99,7 @@ export function DistrictPriorityView({ data }: { data: DistrictPriorityResponse 
             decides={t.dss.infoDistrictCriteriaDecides}
           />
         </div>
+        <PeopleWithoutAccessDefinition className="-mt-1.5 mb-3" />
         <div className="grid grid-cols-4 gap-4">
           <div className="rounded-[14px] border border-line bg-card p-4" data-summary="bangkok">
             <p className="text-[12px] font-semibold text-slate">{t.dss.summaryBangkokTitle}</p>

@@ -4,7 +4,7 @@ import { formatCount } from '../../data/opsCounts'
 import { formatPct, formatPctChange, PCT_DECIMALS } from '../../lib/format'
 
 /**
- * "People without access rose by 1,757 (84,029 → 85,786): {reason}; access stayed at 7.2%."
+ * "People without access increased by 1,757 (84,029 → 85,786): {reason}; access stayed at 7.2%."
  * The reason is one of four variants (causeReason in data/dssChange.ts).
  */
 export function causeSentence(c: AccessChange, t: Strings): string {

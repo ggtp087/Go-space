@@ -5,7 +5,7 @@ import { Button } from '../components/ui/Button'
 import { Select } from '../components/ui/Select'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { YearSelect } from '../components/ui/YearSelect'
-import { DssInfo, LabelChip } from '../components/dss/DssParts'
+import { DssInfo, LabelChip, PeopleWithoutAccessDefinition } from '../components/dss/DssParts'
 import { CityRecommendations } from '../components/dss/RecommendSections'
 import { TargetsTab } from '../components/dss/Targets'
 import { AlertsTab } from '../components/dss/Change'
@@ -29,9 +29,9 @@ const TABS: readonly Tab[] = ['priority', 'sites', 'targets', 'alerts']
  * without access, each with a rule-based cause label decided on the server.
  * Function 3 ("Top 20 sites"): the citywide recommended sites (2025 only).
  * Function 4 ("Furthest from target"): gap to the access target and other
- * targets. Function 5 ("Unserved people rising"): sub-districts whose people
- * without access rose. Priority, Furthest from target and Unserved people
- * rising also work for the 50 districts (?level=district). The tab, level and
+ * targets. Function 5 ("Increase in people without access"): sub-districts
+ * whose people without access increased. Priority, Furthest from target and
+ * the increase alerts also work for the 50 districts (?level=district). The tab, level and
  * access target are kept in the URL (?tab=&level=&target=).
  */
 export function DssPage() {
@@ -146,6 +146,7 @@ export function PriorityView({ data }: { data: DssPriorityResponse }) {
             decides={t.dss.infoSummaryDecides}
           />
         </div>
+        <PeopleWithoutAccessDefinition className="-mt-1.5 mb-3" />
         <div className="grid grid-cols-4 gap-4">
           <div className="rounded-[14px] border border-line bg-card p-4" data-summary="bangkok">
             <p className="text-[12px] font-semibold text-slate">{t.dss.summaryBangkokTitle}</p>

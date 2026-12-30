@@ -82,8 +82,18 @@ describe('report document', () => {
     expect(q('[data-kpi="opsShare"] .report-kpi-value')!.textContent).toMatch(/^\d+\.\d\d%$/)
     expect(q('[data-kpi="totalArea"] .report-kpi-value')!.textContent).toBe('5.35 km²')
     expect(q('[data-sites-only-year]')!.textContent).toBe('Recommended sites are computed for 2025 only, so this report for 2024 has none.')
-    expect(q('[data-report-alert]')!.textContent).toContain('People without access rose by 1,757')
+    expect(q('[data-report-alert]')!.textContent).toContain('People without access increased by 1,757')
     expect(q('[data-report-section="priority"]')!.textContent).toContain('Priority rank 50 of 5 sub-districts')
+    // Advisor feedback (v1.0-rc4): words, not red or green, for the direction of a change.
+    expect(q('[data-report-alert]')!.textContent).toMatch(/^Increase in people without access Worse: People without access increased by 1,757/)
+    expect(q('[data-report-alert] [data-verdict="worse"]')!.className).toBe('report-verdict')
+    const change = q('.report-change')!
+    expect([...change.querySelectorAll('tbody tr td:last-child')].every((td) => td.querySelector('[data-verdict]') || td.textContent === '0')).toBe(true)
+    expect(document.querySelector('.report')!.innerHTML).not.toMatch(/(?<![\w:-])(text|bg)-(red|green)-\d+/)
+    expect(q('[data-report-section="method"] [data-definition="people-without-access"]')!.textContent).toBe(
+      'People without access = residents living farther than a 400 m walk from any open public space (total population minus population with access).',
+    )
+    expect(document.body.textContent).not.toMatch(/\b(rose|rising)\b/i)
   })
 
   it('Thai: header, the page rules with the credit and "หน้า n จาก N", and Buddhist-era dates', async () => {
@@ -129,7 +139,7 @@ describe('report document', () => {
     expect(q('[data-report-section="target"]')!.textContent).toContain('Path to the access target')
     expect(q('[data-report-no-alert]')!.textContent).toBe('The district did not reach the district threshold (1,000 people) in 2025.')
     // Its sub-districts' alerts keep the sub-district threshold (500).
-    expect(q('[data-report-section="alerts"]')!.textContent).toContain('Sub-districts of this district where people without access rose by 500 or more')
+    expect(q('[data-report-section="alerts"]')!.textContent).toContain('Sub-districts of this district where people without access increased by 500 or more')
     expect(q('[data-report-section="subdistricts"] h2')!.textContent).toBe('Sub-districts of Huai Khwang')
     expect([...q('[data-report-section="subdistricts"] tbody')!.children].map((r) => r.firstElementChild!.textContent)).toEqual(['Sam Sen Nok'])
     expect(q('[data-report-section="subdistricts"] tbody td')!.className).toBe('nowrap')

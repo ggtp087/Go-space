@@ -226,7 +226,7 @@ The two parts add up to the total change by construction. The script also
 checks that A(SA_Y, POP_Y) reproduces `assessment_results` for 2017–2025
 and aborts without writing if it does not.
 
-**Alert ("Unserved people rising")**, decided in the API so the threshold
+**Alert ("Increase in people without access")**, decided in the API so the threshold
 can change without a re-run: rounded people without access now − rounded
 previous ≥ 500 (researcher-defined, `UNSERVED_RISE_ALERT` in
 `change_rules.py` and `server/src/dss.ts`). Access % alone almost never

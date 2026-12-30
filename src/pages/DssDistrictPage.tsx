@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { Card } from '../components/ui/Card'
-import { DssInfo, LabelChip } from '../components/dss/DssParts'
+import { DssInfo, LabelChip, PeopleWithoutAccessDefinition } from '../components/dss/DssParts'
 import { adviceText } from '../components/dss/dssText'
 import { SubdistrictLabelCounts } from '../components/dss/DistrictViews'
 import { DistrictGapSection, DistrictRecommendationsSection, DistrictSubdistrictsTable } from '../components/dss/DistrictSections'
@@ -91,6 +91,7 @@ export function DssDistrictPage() {
           </div>
         ))}
       </div>
+      <PeopleWithoutAccessDefinition className="mt-2" />
 
       <Card
         className="mt-6"
